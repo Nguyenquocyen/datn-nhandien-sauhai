@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import secrets
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from google.auth.transport import requests as google_requests
@@ -14,7 +15,7 @@ from sqlalchemy.orm import Session
 
 from ..database import get_db
 from ..models import NguoiDung, VaiTroNguoiDung
-from ..security import create_access_token, hash_password
+from ..security import create_access_token, get_current_user, hash_password
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
@@ -48,6 +49,7 @@ def google_login(
             payload.credential,
             google_requests.Request(),
             client_id,
+            clock_skew_in_seconds=60,
         )
     except ValueError as exc:
         raise HTTPException(
@@ -123,6 +125,20 @@ def google_login(
             "user": _serialize_user(user),
         },
     }
+
+
+@router.get("/me")
+def current_user_profile(
+    user: NguoiDung | None = Depends(get_current_user),
+) -> dict[str, object]:
+    """Return the latest profile data for an authenticated browser session."""
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Cần đăng nhập để xem hồ sơ người dùng.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    return {"status": "ok", "data": {"user": _serialize_user(user)}}
 
 
 def _serialize_user(user: NguoiDung) -> dict[str, object]:

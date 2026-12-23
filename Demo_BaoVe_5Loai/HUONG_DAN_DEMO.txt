@@ -1,0 +1,59 @@
+BỘ ẢNH DEMO TRỰC TIẾP BẢO VỆ ĐỒ ÁN TỐT NGHIỆP – AGROSCAN AI (5 LOÀI SÂU HẠI LÚA)
+====================================================================================
+Toàn bộ ảnh dưới đây đã được kiểm chứng trực tiếp bằng mô hình YOLO11s (Code/models/best.pt, conf=0,40).
+Tiêu chí tuyển chọn: Nhận diện đúng 100% loài mục tiêu, KHÔNG phát sinh khung báo nhầm loài khác, độ tin cậy cao (>= 60%), ưu tiên ảnh ngoài tập train (test/val/ip102_moi).
+
+[01_SauCuonLaNho] Sâu cuốn lá nhỏ (rice_leaf_roller) — 8 ảnh (trong đó 8 ảnh ngoài tập train):
+   - 01_rice_leaf_roller_conf89_val.jpg  |  conf=0.889  |  1 cá thể  |  1024x715px
+   - 02_rice_leaf_roller_conf85_val.jpg  |  conf=0.846  |  1 cá thể  |  762x858px
+   - 03_rice_leaf_roller_conf84_val.jpg  |  conf=0.842  |  1 cá thể  |  295x221px
+   - 04_rice_leaf_roller_conf83_test.jpg  |  conf=0.828  |  1 cá thể  |  407x500px
+   - 05_rice_leaf_roller_conf83_val.jpg  |  conf=0.830  |  1 cá thể  |  500x375px
+   - 06_rice_leaf_roller_conf80_val.jpg  |  conf=0.801  |  1 cá thể  |  480x394px
+   - 07_rice_leaf_roller_conf80_test.jpg  |  conf=0.798  |  1 cá thể  |  285x228px
+   - 08_rice_leaf_roller_conf78_test.jpg  |  conf=0.779  |  1 cá thể  |  790x800px
+
+[02_RayNau] Rầy nâu (brown_planthopper) — 8 ảnh (trong đó 8 ảnh ngoài tập train):
+   - 01_brown_planthopper_conf80_test.jpg  |  conf=0.798  |  1 cá thể  |  455x300px
+   - 02_brown_planthopper_conf78_val.jpg  |  conf=0.776  |  1 cá thể  |  500x333px
+   - 03_brown_planthopper_conf78_ip102_moi.jpg  |  conf=0.778  |  1 cá thể  |  688x1125px
+   - 04_brown_planthopper_conf76_val.jpg  |  conf=0.762  |  1 cá thể  |  488x680px
+   - 05_brown_planthopper_conf76_ip102_moi.jpg  |  conf=0.755  |  1 cá thể  |  500x333px
+   - 06_brown_planthopper_conf75_val.jpg  |  conf=0.753  |  1 cá thể  |  3120x2098px
+   - 07_brown_planthopper_conf75_ip102_moi.jpg  |  conf=0.747  |  1 cá thể  |  352x458px
+   - 08_brown_planthopper_conf75_test.jpg  |  conf=0.749  |  1 cá thể  |  539x356px
+
+[03_SauDucThan5Vach] Sâu đục thân 5 vạch (asiatic_rice_borer) — 8 ảnh (trong đó 5 ảnh ngoài tập train):
+   - 01_asiatic_rice_borer_conf65_val.jpg  |  conf=0.648  |  1 cá thể  |  400x257px
+   - 02_asiatic_rice_borer_conf64_ip102_moi.jpg  |  conf=0.645  |  1 cá thể  |  800x654px
+   - 03_asiatic_rice_borer_conf62_test.jpg  |  conf=0.625  |  1 cá thể  |  480x333px
+   - 04_asiatic_rice_borer_conf62_ip102_moi.jpg  |  conf=0.617  |  1 cá thể  |  2360x1280px
+   - 05_asiatic_rice_borer_conf60_test.jpg  |  conf=0.605  |  1 cá thể  |  300x225px
+   - 06_asiatic_rice_borer_conf70_train.jpg  |  conf=0.698  |  1 cá thể  |  268x244px
+   - 07_asiatic_rice_borer_conf70_train.jpg  |  conf=0.699  |  1 cá thể  |  600x441px
+   - 08_asiatic_rice_borer_conf69_train.jpg  |  conf=0.695  |  1 cá thể  |  241x220px
+
+[04_SauCuonLaLon] Sâu cuốn lá lớn (rice_leaf_caterpillar) — 8 ảnh (trong đó 3 ảnh ngoài tập train):
+   - 01_rice_leaf_caterpillar_conf95_test.jpg  |  conf=0.947  |  2 cá thể  |  595x478px
+   - 02_rice_leaf_caterpillar_conf74_test.jpg  |  conf=0.743  |  1 cá thể  |  400x300px
+   - 03_rice_leaf_caterpillar_conf65_val.jpg  |  conf=0.652  |  1 cá thể  |  700x525px
+   - 04_rice_leaf_caterpillar_conf96_train.jpg  |  conf=0.963  |  2 cá thể  |  370x261px
+   - 05_rice_leaf_caterpillar_conf95_train.jpg  |  conf=0.953  |  2 cá thể  |  659x439px
+   - 06_rice_leaf_caterpillar_conf95_train.jpg  |  conf=0.949  |  2 cá thể  |  520x417px
+   - 07_rice_leaf_caterpillar_conf95_train.jpg  |  conf=0.947  |  2 cá thể  |  400x300px
+   - 08_rice_leaf_caterpillar_conf94_train.jpg  |  conf=0.940  |  2 cá thể  |  285x229px
+
+[05_MuoiHanh_SauNan] Muỗi hành / Sâu năn (rice_gall_midge) — 8 ảnh (trong đó 7 ảnh ngoài tập train):
+   - 01_rice_gall_midge_conf86_test.jpg  |  conf=0.859  |  1 cá thể  |  322x275px
+   - 02_rice_gall_midge_conf85_test.jpg  |  conf=0.855  |  1 cá thể  |  257x220px
+   - 03_rice_gall_midge_conf80_test.jpg  |  conf=0.802  |  1 cá thể  |  468x454px
+   - 04_rice_gall_midge_conf77_test.jpg  |  conf=0.769  |  1 cá thể  |  262x293px
+   - 05_rice_gall_midge_conf77_test.jpg  |  conf=0.765  |  1 cá thể  |  250x251px
+   - 06_rice_gall_midge_conf72_ip102_moi.jpg  |  conf=0.720  |  1 cá thể  |  272x240px
+   - 07_rice_gall_midge_conf67_ip102_moi.jpg  |  conf=0.669  |  2 cá thể  |  300x364px
+   - 08_rice_gall_midge_conf85_train.jpg  |  conf=0.854  |  1 cá thể  |  257x220px
+
+THƯ MỤC COMBO KÉO THẢ DEMO NHANH TRƯỚC HỘI ĐỒNG:
+• 00_Combo_KichBanA_3Loai: Kịch bản A (3 loài): Sâu cuốn lá nhỏ + Rầy nâu + Muỗi hành (test ưu tiên An toàn & lịch DAG 5 ngày)
+• 00_Combo_KichBanB_3Loai: Kịch bản B (3 loài): Sâu cuốn lá nhỏ + Rầy nâu + Sâu cuốn lá lớn (chọn Mật độ CAO = 3 để test chặn CSP & lọc chậm)
+• 00_Combo_DuCa5Loai: Quét đa ảnh đủ cả 5 loài sâu hại lúa trong 1 phiên (5 ảnh đại diện sắc nét nhất)

@@ -14,15 +14,11 @@ from ..models import GiaiPhapSinhHoc, SauHai, SauHaiGiaiPhap
 router = APIRouter(tags=["dictionary"])
 
 _LOCAL_DICTIONARY_IMAGES = {
-    "rice_leaf_roller": "/static/images/dictionary/rice_leaf_roller.jpg",
-    "brown_planthopper": "/static/images/dictionary/brown_planthopper.jpg",
-    "yellow_rice_borer": "/static/images/dictionary/yellow_rice_borer.jpg",
-    "asiatic_rice_borer": "/static/images/dictionary/asiatic_rice_borer.jpg",
-    "rice_leaf_caterpillar": "/static/images/dictionary/rice_leaf_caterpillar.jpg",
-    "rice_shell_pest": "/static/images/dictionary/rice_shell_pest.jpg",
-    "rice_gall_midge": "/static/images/dictionary/rice_gall_midge.jpg",
-    "grain_spreader_thrips": "/static/images/dictionary/grain_spreader_thrips.jpg",
-    "rice_stem_maggot": "/static/images/dictionary/rice_stem_maggot.jpg",
+    "rice_leaf_roller": "/static/images/pests/rice_leaf_roller.jpg",
+    "brown_planthopper": "/static/images/pests/brown_planthopper.jpg",
+    "asiatic_rice_borer": "/static/images/pests/asiatic_rice_borer.jpg",
+    "rice_leaf_caterpillar": "/static/images/pests/rice_leaf_caterpillar.jpg",
+    "rice_gall_midge": "/static/images/pests/rice_gall_midge.jpg",
 }
 
 
@@ -58,7 +54,9 @@ def get_dictionary(db: Session = Depends(get_db)) -> dict[str, Any]:
         ).all()
         items: dict[int, dict[str, Any]] = {}
         for pest, _link, solution in rows:
+            db_image = _image_url(pest.ThuVienAnh_JSON)
             local_image = _LOCAL_DICTIONARY_IMAGES.get(pest.MaLopYOLO)
+            resolved_image = db_image or local_image
             item = items.setdefault(
                 pest.MaSauHai,
                 {
@@ -68,8 +66,8 @@ def get_dictionary(db: Session = Depends(get_db)) -> dict[str, Any]:
                     "ma_lop_yolo": pest.MaLopYOLO,
                     "dac_diem_hinh_thai": pest.DacDiemHinhThai,
                     "cach_thuc_gay_hai": pest.CachThucGayHai,
-                    "image_url": local_image or _image_url(pest.ThuVienAnh_JSON),
-                    "image_urls": [local_image] if local_image else [],
+                    "image_url": resolved_image,
+                    "image_urls": [resolved_image] if resolved_image else [],
                     "giai_phap_ipm": [],
                 },
             )

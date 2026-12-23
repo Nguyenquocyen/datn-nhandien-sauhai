@@ -1,0 +1,25 @@
+{
+  "name": "Rice Pest AI - Chẩn đoán & Tư vấn Sâu hại Lúa",
+  "short_name": "Rice Pest AI",
+  "description": "Hệ thống nhận diện đa sâu hại lúa bằng YOLOv11 và tư vấn phác đồ sinh học IPM (AHP + Gower KNN + Strict RAG).",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "theme_color": "#006948",
+  "background_color": "#f8f9ff",
+  "icons": [
+    {
+      "src": "/static/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/static/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -3,8 +3,18 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#006948">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="AgroScan AI">
+    <link rel="manifest" href="/manifest.json">
+    <link rel="icon" type="image/png" sizes="192x192" href="/static/icons/icon-192.png">
+    <link rel="apple-touch-icon" href="/static/icons/icon-192.png">
     <title>{% block title %}RICE PEST AI{% endblock %}</title>
     <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/dompurify/dist/purify.min.js" defer></script>
     <script>
         tailwind.config = {
             theme: {
@@ -75,9 +85,100 @@
     <script src="https://accounts.google.com/gsi/client" async defer></script>
     <style>
         *, *::before, *::after { box-sizing: border-box; }
-        html { overflow-x: hidden; }
+        html, body { overflow-x: clip; }
         body { font-family: Inter, sans-serif; }
         h1, h2, h3, nav { font-family: "Plus Jakarta Sans", sans-serif; }
+        .app-shell-container {
+            width: min(96vw, 1520px);
+            margin-inline: auto;
+        }
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 1.5rem;
+            align-items: start;
+        }
+        @media (min-width: 1024px) {
+            .dashboard-grid {
+                grid-template-columns: minmax(0, 1.55fr) minmax(340px, 0.85fr);
+                gap: 1.5rem;
+                align-items: start;
+            }
+            .dashboard-left-top {
+                grid-column: 1;
+            }
+            .dashboard-left-bottom {
+                grid-column: 1;
+            }
+            .dashboard-right-sticky {
+                grid-column: 2;
+                grid-row: 1 / span 3;
+                align-self: start;
+                position: sticky;
+                top: 84px;
+                max-height: calc(100vh - 104px);
+                overflow-y: auto;
+                scrollbar-width: thin;
+            }
+            #sidebar-mobile-details > summary.sidebar-mobile-summary {
+                display: none;
+            }
+        }
+        .ahp-tip-wrap {
+            position: relative;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.3rem;
+        }
+        .ahp-tip-btn {
+            display: inline-grid;
+            place-items: center;
+            width: 1.25rem;
+            height: 1.25rem;
+            border-radius: 9999px;
+            background: #e2e8f0;
+            color: #006948;
+            font-size: 0.75rem;
+            font-weight: 700;
+            line-height: 1;
+            cursor: pointer;
+            transition: background 0.15s, color 0.15s;
+        }
+        .ahp-tip-btn:hover,
+        .ahp-tip-wrap.is-open .ahp-tip-btn {
+            background: #006948;
+            color: #ffffff;
+        }
+        .ahp-tip-box {
+            display: none;
+            position: absolute;
+            bottom: calc(100% + 0.45rem);
+            z-index: 45;
+            width: max-content;
+            max-width: min(260px, calc(100vw - 3rem));
+            padding: 0.55rem 0.7rem;
+            border-radius: 0.65rem;
+            background: #0f172a;
+            color: #f8fafc;
+            font-size: 0.75rem;
+            font-weight: 400;
+            line-height: 1.4;
+            box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.35);
+            pointer-events: none;
+        }
+        .ahp-tip-wrap.tip-left .ahp-tip-box {
+            left: 0;
+            right: auto;
+        }
+        .ahp-tip-wrap.tip-right .ahp-tip-box {
+            right: 0;
+            left: auto;
+        }
+        .ahp-tip-wrap:hover .ahp-tip-box,
+        .ahp-tip-wrap:focus-within .ahp-tip-box,
+        .ahp-tip-wrap.is-open .ahp-tip-box {
+            display: block;
+        }
         .chat-scroll { scrollbar-width: thin; }
         #primary-nav { scrollbar-width: none; }
         #primary-nav::-webkit-scrollbar { display: none; }
@@ -156,25 +257,43 @@
             #chat-panel h2 { font-size: 0.8rem; }
             #chat-panel p { font-size: 0.65rem; }
         }
+        .markdown-body p { margin-bottom: 0.5rem; }
+        .markdown-body p:last-child { margin-bottom: 0; }
+        .markdown-body ul { list-style-type: disc; padding-left: 1.25rem; margin: 0.35rem 0; }
+        .markdown-body ol { list-style-type: decimal; padding-left: 1.25rem; margin: 0.35rem 0; }
+        .markdown-body li { margin-bottom: 0.2rem; }
+        .markdown-body h1, .markdown-body h2, .markdown-body h3, .markdown-body h4 {
+            font-weight: 700;
+            color: #064e3b;
+            margin-top: 0.5rem;
+            margin-bottom: 0.25rem;
+        }
+        .markdown-body strong { font-weight: 700; color: #0f172a; }
+        .markdown-body code { background: rgba(0, 105, 72, 0.1); padding: 0.1rem 0.3rem; border-radius: 0.25rem; font-size: 0.85em; }
     </style>
     {% block head %}{% endblock %}
 </head>
 <body class="min-h-screen bg-slate-50 text-slate-900">
     <header class="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur">
-        <nav class="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6">
-            <a href="/" class="flex items-center gap-3">
-                <span class="grid h-10 w-10 place-items-center rounded-xl bg-primary text-xl text-white">🌾</span>
-                <span>
-                    <strong class="block text-lg text-primary">AgroScan AI</strong>
+        <nav class="app-shell-container flex min-h-16 flex-wrap items-center justify-between gap-y-2 px-3 py-2 md:h-16 md:flex-nowrap md:py-0 sm:px-5">
+            <a href="/" class="flex min-w-0 items-center gap-2 sm:gap-3">
+                <span class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary text-lg text-white sm:h-10 sm:w-10 sm:text-xl">🌾</span>
+                <span class="min-w-0">
+                    <strong class="block truncate text-base text-primary sm:text-lg">AgroScan AI</strong>
                     <small class="hidden text-xs text-slate-500 sm:block">Chẩn đoán sâu bệnh cây trồng</small>
                 </span>
             </a>
-            <div id="primary-nav" class="hidden items-center gap-2 md:flex">
+            <div id="primary-nav" class="flex items-center gap-2">
                 <a href="{{ url_for('dashboard') }}" class="rounded-lg px-4 py-2 text-sm font-semibold {% if request.url.path == '/' %}bg-primary text-white{% else %}text-slate-600 hover:bg-slate-100{% endif %}">Trang chủ</a>
                 <a href="{{ url_for('history_page') }}" class="rounded-lg px-4 py-2 text-sm font-semibold {% if request.url.path == '/history' %}bg-primary text-white{% else %}text-slate-600 hover:bg-slate-100{% endif %}">Nhật ký quét</a>
                 <a href="{{ url_for('dictionary') }}" class="rounded-lg px-4 py-2 text-sm font-semibold {% if request.url.path == '/dictionary' %}bg-primary text-white{% else %}text-slate-600 hover:bg-slate-100{% endif %}">Từ điển sâu bệnh</a>
             </div>
-            <div class="flex items-center gap-2">
+            <div class="flex shrink-0 items-center gap-1.5 sm:gap-2">
+                <button id="pwa-install-button" type="button" class="hidden shrink-0 items-center gap-1 rounded-xl border border-emerald-600 bg-emerald-50 px-2 py-1.5 text-xs font-bold text-primary transition hover:bg-emerald-100 sm:gap-1.5 sm:px-3">
+                    <span class="material-symbols-outlined text-sm">download</span>
+                    <span class="hidden sm:inline">Cài đặt ứng dụng</span>
+                    <span class="sm:hidden">Cài app</span>
+                </button>
                 <div id="google-auth-container">
                     <div id="g_id_onload"
                          data-client_id="208794080286-qiiivi2nv892q9sj9pr5d64oj5ipdphc.apps.googleusercontent.com"
@@ -183,16 +302,17 @@
                     <div class="g_id_signin" data-type="standard" data-size="medium" data-theme="outline"></div>
                     <p id="auth-status" class="hidden max-w-48 text-xs text-red-600"></p>
                 </div>
-                <div id="user-profile-container" class="hidden items-center gap-2">
-                    <img id="user-avatar" class="h-8 w-8 rounded-full object-cover" alt="Ảnh đại diện">
+                <div id="user-profile-container" class="hidden shrink-0 items-center gap-1.5 sm:gap-2">
+                    <span id="user-avatar-fallback" class="hidden h-8 w-8 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-xs font-bold text-emerald-800" aria-label="Ảnh đại diện mặc định"></span>
+                    <img id="user-avatar" class="hidden h-8 w-8 shrink-0 rounded-full object-cover" alt="Ảnh đại diện" referrerpolicy="no-referrer">
                     <span id="user-name" class="hidden max-w-32 truncate text-sm font-semibold text-slate-700 sm:inline"></span>
-                    <button id="logout-button" type="button" class="rounded-lg px-2 py-1 text-xs font-semibold text-slate-500 hover:bg-slate-100">Thoát</button>
+                    <button id="logout-button" type="button" class="shrink-0 whitespace-nowrap rounded-lg px-2 py-1 text-xs font-semibold text-slate-500 hover:bg-slate-100">Thoát</button>
                 </div>
             </div>
         </nav>
     </header>
 
-    <main class="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+    <main class="app-shell-container px-3 py-6 sm:px-5">
         {% block content %}{% endblock %}
     </main>
 
@@ -223,7 +343,26 @@
         </div>
     </div>
 
-    <aside id="chat-panel" class="fixed bottom-4 right-4 z-30 flex h-[min(600px,calc(100vh-6rem))] w-[min(380px,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+    <div id="pwa-install-modal" class="fixed inset-0 z-[60] hidden items-center justify-center bg-slate-950/60 p-4" role="dialog" aria-modal="true" aria-labelledby="pwa-install-modal-title">
+        <div class="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+            <div class="flex items-start justify-between gap-3">
+                <div class="flex items-center gap-3">
+                    <span class="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-emerald-50 text-2xl">🌾</span>
+                    <div>
+                        <h2 id="pwa-install-modal-title" class="text-lg font-bold text-slate-900">Cài đặt AgroScan AI</h2>
+                        <p class="text-xs text-slate-500">Thêm ứng dụng ra Màn hình chính điện thoại</p>
+                    </div>
+                </div>
+                <button id="pwa-install-modal-x" type="button" aria-label="Đóng" class="grid h-8 w-8 place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-600">✕</button>
+            </div>
+            <div id="pwa-install-steps" class="mt-4 space-y-2.5 rounded-xl bg-slate-50 p-4 text-sm leading-6 text-slate-700"></div>
+            <div class="mt-5 flex justify-end">
+                <button id="pwa-install-modal-close" type="button" class="w-full rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-white hover:bg-primary-dark">Đã hiểu</button>
+            </div>
+        </div>
+    </div>
+
+    <aside id="chat-panel" class="fixed bottom-4 right-4 z-30 hidden h-[min(600px,calc(100vh-6rem))] w-[clamp(360px,26vw,380px)] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
         <div class="flex items-center justify-between bg-primary px-4 py-3 text-white">
             <div>
                 <h2 class="text-sm font-bold">Trợ lý nông nghiệp AI</h2>
@@ -247,9 +386,9 @@
             <p id="chat-status" class="mt-2 hidden text-xs text-slate-500"></p>
         </form>
     </aside>
-    <button id="chat-launcher" type="button" aria-label="Mở chatbot" title="Mở chatbot" class="fixed bottom-4 right-4 z-30 hidden h-14 w-14 items-center justify-center rounded-full bg-primary text-2xl text-white shadow-xl transition hover:scale-105 hover:bg-primary-dark">✦</button>
+    <button id="chat-launcher" type="button" aria-label="Mở chatbot" title="Mở chatbot" class="fixed bottom-4 right-4 z-30 flex h-14 w-14 items-center justify-center rounded-full bg-primary text-2xl text-white shadow-xl transition hover:scale-105 hover:bg-primary-dark">✦</button>
 
-    <script src="{{ url_for('static', path='js/main.js') }}?v=14"></script>
+    <script src="{{ url_for('static', path='js/main.js') }}?v=23"></script>
     {% block scripts %}{% endblock %}
 </body>
 </html>

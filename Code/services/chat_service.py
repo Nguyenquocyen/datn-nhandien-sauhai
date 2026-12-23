@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Callable, Iterable, Mapping
 from typing import Any
 
@@ -19,7 +20,7 @@ from .llm_service import GeminiLLMAdapter
 
 
 class ChatbotRAGService:
-    """Builds database-grounded context and streams a Hybrid RAG response."""
+    """Builds database-grounded context and streams a Strict RAG response."""
 
     FALLBACK_MESSAGE = "Tôi không có thông tin này trong cơ sở dữ liệu"
     OUT_OF_SCOPE_CONTEXT = "__OUT_OF_SCOPE__"
@@ -28,8 +29,12 @@ class ChatbotRAGService:
         "lua",
         "ruộng",
         "ruong",
+        "đồng ruộng",
+        "dong ruong",
         "nông nghiệp",
         "nong nghiep",
+        "canh tác",
+        "canh tac",
         "sâu",
         "sau",
         "bệnh",
@@ -38,10 +43,101 @@ class ChatbotRAGService:
         "ray",
         "bọ",
         "bo",
+        "muỗi hành",
+        "muoi hanh",
+        "muỗi",
+        "muoi",
+        "sâu năn",
+        "sau nan",
+        "ống hành",
+        "ong hanh",
+        "cuốn lá",
+        "cuon la",
+        "đục thân",
+        "duc than",
+        "cháy rầy",
+        "chay ray",
         "đạo ôn",
         "dao on",
         "cây trồng",
         "cay trong",
+        "côn trùng",
+        "con trung",
+        "dịch hại",
+        "dich hai",
+        "dập dịch",
+        "dap dich",
+        "phòng trừ",
+        "phong tru",
+        "phác đồ",
+        "phac do",
+        "giải pháp",
+        "giai phap",
+        "chế phẩm",
+        "che pham",
+        "sinh học",
+        "sinh hoc",
+        "nấm xanh",
+        "nam xanh",
+        "metarhizium",
+        "nấm trắng",
+        "nam trang",
+        "beauveria",
+        "bacillus",
+        "thuringiensis",
+        "ong ký sinh",
+        "ong ky sinh",
+        "trichogramma",
+        "telenomus",
+        "platygaster",
+        "thiên địch",
+        "thien dich",
+        "nhện sói",
+        "nhen soi",
+        "kiến ba khoang",
+        "kien ba khoang",
+        "bẫy đèn",
+        "bay den",
+        "tỏi ớt",
+        "toi ot",
+        "dầu khoáng",
+        "dau khoang",
+        "enspray",
+        "neem",
+        "azadirachtin",
+        "ipm",
+        "ahp",
+        "knn",
+        "dss",
+        "bvtv",
+        "thuốc bảo vệ",
+        "thuoc bao ve",
+        "triệu chứng",
+        "trieu chung",
+        "vòng đời",
+        "vong doi",
+        "hình thái",
+        "hinh thai",
+        "cách ly",
+        "cach ly",
+        "liều lượng",
+        "lieu luong",
+        "mật độ",
+        "mat do",
+        "đẻ nhánh",
+        "de nhanh",
+        "làm đòng",
+        "lam dong",
+        "trổ bông",
+        "tro bong",
+        "bón phân",
+        "bon phan",
+        "orseolia",
+        "cnaphalocrocis",
+        "nilaparvata",
+        "chilo",
+        "marasmia",
+        "parnara",
         # Cho phép hỏi trực tiếp bằng nhãn lớp YOLO mà frontend đã nhận diện.
         "rice_leaf_roller",
         "brown_planthopper",
@@ -52,6 +148,72 @@ class ChatbotRAGService:
         "rice_gall_midge",
         "grain_spreader_thrips",
         "rice_stem_maggot",
+    )
+    SEARCH_STOPWORDS = frozenset(
+        {
+            "gì",
+            "gi",
+            "là",
+            "la",
+            "thế",
+            "the",
+            "nào",
+            "nao",
+            "như",
+            "nhu",
+            "của",
+            "cua",
+            "cho",
+            "hỏi",
+            "hoi",
+            "với",
+            "voi",
+            "các",
+            "cac",
+            "một",
+            "mot",
+            "này",
+            "nay",
+            "kia",
+            "được",
+            "duoc",
+            "không",
+            "khong",
+            "phải",
+            "phai",
+            "nên",
+            "nen",
+            "dùng",
+            "dung",
+            "cách",
+            "cach",
+            "con",
+            "loài",
+            "loai",
+            "bị",
+            "bi",
+            "có",
+            "co",
+            "thì",
+            "thi",
+            "tôi",
+            "toi",
+            "bạn",
+            "ban",
+            "về",
+            "ve",
+            "và",
+            "va",
+            "hay",
+            "hoặc",
+            "hoac",
+            "khi",
+            "nếu",
+            "neu",
+            "sao",
+            "tại",
+            "tai",
+        }
     )
     SYSTEM_PROMPT_TEMPLATE = (
         "Bạn là một Trợ lý Nông nghiệp AI chuyên gia về cây lúa.\n"
@@ -94,7 +256,13 @@ class ChatbotRAGService:
                 return self.FALLBACK_MESSAGE
             rows = self._search_knowledge_base(db_session, user_message)
             if not rows:
-                return self.FALLBACK_MESSAGE
+                return self._serialize_rows(
+                    {
+                        "che_do": "chat_doc_lap",
+                        "du_lieu_kien_thuc": [],
+                        "ghi_chu": "Không có bản ghi khớp trực tiếp từ khóa; hãy tư vấn theo kiến thức chuyên môn cây lúa.",
+                    }
+                )
             return self._serialize_rows(
                 {"che_do": "chat_doc_lap", "du_lieu_kien_thuc": rows}
             )
@@ -106,7 +274,14 @@ class ChatbotRAGService:
             return self.FALLBACK_MESSAGE
 
         ai_result = phien.KetQuaAI_JSON or {}
-        detected_objects = ai_result.get("danh_sách_đối_tượng") or []
+        if not isinstance(ai_result, Mapping):
+            ai_result = {}
+        detected_objects = (
+            ai_result.get("danh_sach_loai")
+            or ai_result.get("detections")
+            or ai_result.get("danh_sách_đối_tượng")
+            or []
+        )
         detected_names = {
             name
             for item in detected_objects
@@ -114,6 +289,7 @@ class ChatbotRAGService:
             for name in (
                 item.get("ma_lop_yolo"),
                 item.get("tên"),
+                item.get("ten_tieng_viet"),
             )
             if isinstance(name, str) and name.strip()
         }
@@ -121,13 +297,75 @@ class ChatbotRAGService:
         rows = self._knowledge_rows(db_session, detected_names)
         context = {
             "ma_phien": phien.MaPhien,
-            "ket_qua_yolo": ai_result,
-            "ket_qua_dss": phien.KetQuaDSS_JSON,
+            "tom_tat_phien": self._summarize_session_context(ai_result, phien.KetQuaDSS_JSON),
             "du_lieu_sau_hai_va_giai_phap": rows,
         }
         if not phien.KetQuaAI_JSON and not phien.KetQuaDSS_JSON and not rows:
             return self.FALLBACK_MESSAGE
         return self._serialize_rows(context)
+
+    @staticmethod
+    def _summarize_session_context(
+        ai_result: Mapping[str, Any], dss_result: Any
+    ) -> dict[str, Any]:
+        species = []
+        for item in ai_result.get("danh_sach_loai", []):
+            if isinstance(item, Mapping):
+                species.append(
+                    {
+                        "ten": item.get("ten_tieng_viet") or item.get("ten_sau_hai"),
+                        "ma_lop_yolo": item.get("ma_lop_yolo"),
+                        "so_luong": item.get("so_luong"),
+                    }
+                )
+        if not species:
+            seen = set()
+            for item in ai_result.get("danh_sách_đối_tượng", []):
+                if isinstance(item, Mapping):
+                    name = item.get("tên") or item.get("ten_tieng_viet")
+                    label = item.get("ma_lop_yolo")
+                    key = (label, name)
+                    if key not in seen:
+                        seen.add(key)
+                        species.append({"ten": name, "ma_lop_yolo": label})
+
+        if not isinstance(dss_result, Mapping):
+            return {"loai_da_phat_hien": species}
+        species_names = {
+            item.get("ma_sau_hai"): item.get("ten_sau_hai") or item.get("ten_tieng_viet")
+            for item in dss_result.get("danh_sach_loai", [])
+            if isinstance(item, Mapping)
+        }
+        plans = []
+        for plan in dss_result.get("top_3_phac_do", [])[:3]:
+            if not isinstance(plan, Mapping):
+                continue
+            plans.append(
+                {
+                    "bien_phap": [
+                        item.get("ten_giai_phap")
+                        for item in plan.get("giai_phap", [])
+                        if isinstance(item, Mapping)
+                    ],
+                    "pham_vi_loai": [
+                        species_names.get(pest_id, pest_id)
+                        for pest_id in plan.get("danh_sach_ma_sau_hai", [])
+                    ],
+                    "tong_chi_phi": plan.get("tong_chi_phi"),
+                    "tiet_kiem": plan.get("tiet_kiem"),
+                    "chi_phi_tang_them": plan.get("chi_phi_tang_them"),
+                    "lich_trinh_cach_ly": plan.get("lich_trinh_cach_ly", []),
+                }
+            )
+        return {
+            "loai_da_phat_hien": species,
+            "top_3_phac_do": plans,
+            "xung_dot_da_loc": dss_result.get("xung_dot_da_chan_trong_goi")
+            or dss_result.get("xung_dot_da_loc", []),
+            "khuyen_cao_tuong_ky_lien_quan": dss_result.get(
+                "khuyen_cao_tuong_ky_lien_quan", []
+            ),
+        }
 
     def generate_streaming_response(
         self,
@@ -201,7 +439,11 @@ class ChatbotRAGService:
     def _search_knowledge_base(
         self, db_session: Session, user_message: str
     ) -> list[dict[str, Any]]:
-        terms = [term for term in user_message.split() if len(term) >= 3]
+        cleaned = re.sub(r"[^\w\s]", " ", user_message.casefold())
+        raw_terms = [term for term in cleaned.split() if len(term) >= 2]
+        terms = [term for term in raw_terms if term not in self.SEARCH_STOPWORDS and len(term) >= 3]
+        if not terms:
+            terms = [term for term in raw_terms if term not in self.SEARCH_STOPWORDS]
         if not terms:
             return []
         conditions = []
@@ -214,6 +456,10 @@ class ChatbotRAGService:
                     SauHai.TenKhoaHoc.ilike(pattern),
                     SauHai.VongDoi.ilike(pattern),
                     SauHai.TrieuChungGayHai.ilike(pattern),
+                    SauHai.DacDiemHinhThai.ilike(pattern),
+                    SauHai.CachThucGayHai.ilike(pattern),
+                    GiaiPhapSinhHoc.TenGiaiPhap.ilike(pattern),
+                    GiaiPhapSinhHoc.PhuongPhapApDung.ilike(pattern),
                 )
             )
         statement = (
@@ -247,7 +493,7 @@ class ChatbotRAGService:
                     "ten": solution.TenGiaiPhap,
                     "phuong_phap": solution.PhuongPhapApDung,
                     "chi_phi_moi_hecta": solution.ChiPhiMoiHecta,
-                    "so_ngay_hieu_qua": solution.SoNgayHieuQua,
+                    "so_ngay_tac_dung": solution.SoNgayTacDung,
                     "diem_an_toan_moi_truong": solution.DiemAnToanMoiTruong,
                     "diem_hieu_qua": link.DiemHieuQua if link else None,
                 }

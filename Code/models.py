@@ -9,6 +9,7 @@ from typing import Any
 
 from sqlalchemy import (
     Boolean,
+    CheckConstraint,
     DateTime,
     Enum,
     Float,
@@ -68,6 +69,11 @@ class KetQuaCanhTac(str, PyEnum):
     CHUA_DANH_GIA = "chua_danh_gia"
 
 
+class LoaiXungDotGiaiPhap(str, PyEnum):
+    CAM_DUNG_CHUNG = "CamDungChung"
+    CAN_CACH_LY = "CanCachLy"
+
+
 class NguoiDung(Base):
     __tablename__ = "NguoiDung"
 
@@ -125,17 +131,26 @@ class SauHai(Base):
 
 class GiaiPhapSinhHoc(Base):
     __tablename__ = "GiaiPhapSinhHoc"
+    __table_args__ = (
+        CheckConstraint(
+            "ChiPhiMoiHecta >= 150000",
+            name="ck_giaiphap_minimum_cost",
+        ),
+        CheckConstraint("SoNgayTacDung > 0", name="ck_giaiphap_positive_days"),
+        CheckConstraint(
+            "DiemAnToanMoiTruong > 0",
+            name="ck_giaiphap_positive_safety",
+        ),
+    )
 
     MaGiaiPhap: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     TenGiaiPhap: Mapped[str] = mapped_column(String(255), nullable=False)
-    ChiPhiMoiHecta: Mapped[Decimal | None] = mapped_column(Numeric(12, 2))
-    SoNgayHieuQua: Mapped[int | None] = mapped_column(Integer)
-    DiemAnToanMoiTruong: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
+    ChiPhiMoiHecta: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    SoNgayTacDung: Mapped[int] = mapped_column(Integer, nullable=False)
+    DiemAnToanMoiTruong: Mapped[Decimal] = mapped_column(
+        Numeric(5, 2), nullable=False
+    )
     PhuongPhapApDung: Mapped[str | None] = mapped_column(Text)
-    score_mat_do: Mapped[float | None] = mapped_column(Float)
-    score_chi_phi: Mapped[float | None] = mapped_column(Float)
-    score_thoi_gian: Mapped[float | None] = mapped_column(Float)
-    score_an_toan: Mapped[float | None] = mapped_column(Float)
     mo_ta: Mapped[str | None] = mapped_column(Text)
     cach_su_dung: Mapped[str | None] = mapped_column(Text)
     luu_y_khi_dung: Mapped[str | None] = mapped_column(Text)
@@ -149,19 +164,61 @@ class GiaiPhapSinhHoc(Base):
     )
 
 
+class XungDotGiaiPhap(Base):
+    __tablename__ = "XungDotGiaiPhap"
+    __table_args__ = (
+        UniqueConstraint(
+            "MaGiaiPhap_1",
+            "MaGiaiPhap_2",
+            name="uq_xungdot_cap",
+        ),
+        CheckConstraint(
+            "MaGiaiPhap_1 <> MaGiaiPhap_2",
+            name="ck_xungdot_distinct_solutions",
+        ),
+        CheckConstraint(
+            "(LoaiXungDot = 'CamDungChung' AND SoNgayCachLy IS NULL) OR "
+            "(LoaiXungDot = 'CanCachLy' AND SoNgayCachLy > 0)",
+            name="ck_xungdot_isolation_days",
+        ),
+    )
+
+    MaXungDot: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    MaGiaiPhap_1: Mapped[int] = mapped_column(
+        ForeignKey("GiaiPhapSinhHoc.MaGiaiPhap", ondelete="CASCADE"),
+        nullable=False,
+    )
+    MaGiaiPhap_2: Mapped[int] = mapped_column(
+        ForeignKey("GiaiPhapSinhHoc.MaGiaiPhap", ondelete="CASCADE"),
+        nullable=False,
+    )
+    LoaiXungDot: Mapped[LoaiXungDotGiaiPhap] = mapped_column(
+        Enum(
+            LoaiXungDotGiaiPhap,
+            values_callable=lambda cls: [item.value for item in cls],
+        ),
+        nullable=False,
+    )
+    SoNgayCachLy: Mapped[int | None] = mapped_column(Integer)
+    MaGiaiPhapLamTruoc: Mapped[int | None] = mapped_column(
+        ForeignKey("GiaiPhapSinhHoc.MaGiaiPhap", ondelete="SET NULL")
+    )
+    LyDoKhoaHoc: Mapped[str] = mapped_column(Text, nullable=False)
+
+
 class AHPHistory(Base):
     """Lưu ma trận so sánh và kết quả kiểm tra nhất quán của AHP."""
 
     __tablename__ = "ahp_history"
 
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    user_id: Mapped[int] = mapped_column(
+    Id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    MaNguoiDung: Mapped[int] = mapped_column(
         ForeignKey("NguoiDung.MaNguoiDung", ondelete="CASCADE", onupdate="CASCADE"),
         nullable=False,
     )
-    result_matrix: Mapped[list[list[float]]] = mapped_column(JSON, nullable=False)
-    cr_value: Mapped[float] = mapped_column(Float, nullable=False)
-    created_at: Mapped[datetime] = mapped_column(
+    MaTranKetQua_JSON: Mapped[list[list[float]]] = mapped_column(JSON, nullable=False)
+    GiaTriCR: Mapped[float] = mapped_column(Float, nullable=False)
+    NgayTao: Mapped[datetime] = mapped_column(
         DateTime, nullable=False, server_default=text("CURRENT_TIMESTAMP")
     )
 
@@ -176,6 +233,10 @@ class SauHaiGiaiPhap(Base):
             "MaGiaiPhap",
             name="uq_sauhai_giaiphap",
         ),
+        CheckConstraint(
+            "DiemHieuQua > 0",
+            name="ck_sauhai_giaiphap_effectiveness",
+        ),
     )
 
     MaLienKet: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
@@ -187,7 +248,7 @@ class SauHaiGiaiPhap(Base):
         ForeignKey("GiaiPhapSinhHoc.MaGiaiPhap", ondelete="CASCADE", onupdate="CASCADE"),
         nullable=False,
     )
-    DiemHieuQua: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
+    DiemHieuQua: Mapped[Decimal] = mapped_column(Numeric(5, 2), nullable=False)
 
     sau_hai: Mapped[SauHai] = relationship(back_populates="giai_phap_lien_ket")
     giai_phap: Mapped[GiaiPhapSinhHoc] = relationship(back_populates="sau_hai_lien_ket")

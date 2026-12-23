@@ -12,7 +12,7 @@ if __package__ in (None, ""):
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import RedirectResponse
+from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from sqlalchemy import inspect, text
@@ -24,8 +24,6 @@ from .routers.dictionary import router as dictionary_router
 from .routers.history import router as history_router
 from . import models
 from .database import engine
-from .database import SessionLocal
-from .seed_data import seed_ahp_scores
 
 app = FastAPI(title="RICE PEST AI", version="1.0.0")
 
@@ -44,12 +42,6 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-app.include_router(analyze_router)
-app.include_router(auth_router)
-app.include_router(chat_router)
-app.include_router(dictionary_router)
-app.include_router(history_router)
-
 
 @app.on_event("startup")
 def initialize_database() -> None:
@@ -58,11 +50,8 @@ def initialize_database() -> None:
     existing_columns = {
         column["name"] for column in inspect(engine).get_columns("GiaiPhapSinhHoc")
     }
-    score_columns = {
-        "score_mat_do": "FLOAT",
-        "score_chi_phi": "FLOAT",
-        "score_thoi_gian": "FLOAT",
-        "score_an_toan": "FLOAT",
+    solution_columns = {
+        "SoNgayTacDung": "INT NOT NULL DEFAULT 1",
         "mo_ta": "TEXT",
         "cach_su_dung": "TEXT",
         "luu_y_khi_dung": "TEXT",
@@ -94,12 +83,17 @@ def initialize_database() -> None:
         column["name"] for column in inspect(engine).get_columns("NguoiDung")
     }
     with engine.begin() as connection:
-        for column_name, column_type in score_columns.items():
+        for column_name, column_type in solution_columns.items():
             if column_name not in existing_columns:
+                column_definition = (
+                    column_type
+                    if " NOT NULL" in column_type
+                    else f"{column_type} NULL"
+                )
                 connection.execute(
                     text(
                         f"ALTER TABLE `GiaiPhapSinhHoc` "
-                        f"ADD COLUMN `{column_name}` {column_type} NULL"
+                        f"ADD COLUMN `{column_name}` {column_definition}"
                     )
                 )
         for column_name, column_type in pest_columns.items():
@@ -126,10 +120,6 @@ def initialize_database() -> None:
                         f"ADD COLUMN `{column_name}` {column_type}"
                     )
                 )
-    with SessionLocal() as session:
-        seed_ahp_scores(session)
-
-
 @app.get("/", tags=["frontend"])
 def dashboard(request: Request):
     """Render giao diện dashboard tích hợp trong FastAPI."""
@@ -173,3 +163,37 @@ def health() -> dict[str, Any]:
         "message": "Backend đang hoạt động",
         "data": {"service": "rice-pest-ai"},
     }
+
+
+@app.get("/manifest.json", tags=["pwa"])
+def pwa_manifest() -> FileResponse:
+    """Trả file cấu hình PWA manifest."""
+    return FileResponse(
+        STATIC_DIR / "manifest.json",
+        media_type="application/manifest+json",
+        headers={"Cache-Control": "no-cache, no-store, must-revalidate"},
+    )
+
+
+@app.get("/sw.js", tags=["pwa"])
+def service_worker() -> FileResponse:
+    """Trả Service Worker ở chế độ Network-Only (pass-through)."""
+    return FileResponse(
+        STATIC_DIR / "sw.js",
+        media_type="application/javascript",
+        headers={
+            "Service-Worker-Allowed": "/",
+            "Cache-Control": "no-cache, no-store, must-revalidate",
+        },
+    )
+
+
+# Register every API router on the same exported application instance.
+for api_router in (
+    analyze_router,
+    auth_router,
+    chat_router,
+    dictionary_router,
+    history_router,
+):
+    app.include_router(api_router)

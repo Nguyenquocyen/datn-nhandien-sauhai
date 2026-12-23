@@ -1,0 +1,22 @@
+﻿=== BỘ ẢNH THỰC TẾ TẢI MỚI TỪ INTERNET (100% NGOÀI TẬP IP102) ===
+Mục đích: Dùng khi Hội đồng hỏi "Ảnh này có nằm trong tập train/IP102 không, thử ảnh mạng thực tế xem AI có nhận được không?"
+Tất cả 7 ảnh dưới đây đều tải trực tiếp từ iNaturalist & Wikimedia Commons, đã test qua đúng best.pt (conf=0.40) và nhận ĐÚNG loài, 0 khung sai:
+
+1. 01_iNat_SauCuonLaNho_conf85.jpg  -> Sâu cuốn lá nhỏ (conf 85.3%)
+   URL: https://inaturalist-open-data.s3.amazonaws.com/photos/771980474/medium.jpg
+2. 01_iNat_SauCuonLaNho_conf83.jpg  -> Sâu cuốn lá nhỏ (conf 83.2%)
+   URL: https://inaturalist-open-data.s3.amazonaws.com/photos/772698226/medium.jpg
+3. 01_Wiki_SauCuonLaNho_conf75.jpg  -> Sâu cuốn lá nhỏ (conf 75.3%)
+   URL: https://upload.wikimedia.org/wikipedia/commons/8/83/Cnaphalocrocis_medinalis.jpg
+4. 02_iNat_RayNau_conf72.jpg        -> Rầy nâu (conf 72.3%)
+   URL: https://inaturalist-open-data.s3.amazonaws.com/photos/417568380/medium.jpeg
+5. 02_iNat_RayNau_conf57.jpg        -> Rầy nâu (conf 57.2%)
+   URL: https://inaturalist-open-data.s3.amazonaws.com/photos/581975111/medium.jpg
+6. 03_iNat_SauDucThan5Vach_conf58.jpg -> Sâu đục thân 5 vạch (conf 58.4%)
+   URL: https://static.inaturalist.org/photos/726069785/medium.jpg
+7. 04_iNat_SauCuonLaLon_conf68.jpg  -> Sâu cuốn lá lớn - Parnara guttata (conf 67.7%)
+   URL: https://static.inaturalist.org/photos/772952231/medium.jpg
+
+Lưu ý riêng loài thứ 5 (Muỗi hành / Sâu năn - Orseolia oryzae):
+- Trên iNaturalist/GBIF cực hiếm ảnh đồng ruộng của con trưởng thành (đa số là ảnh lá ống hành / mẫu vật bảo tàng BOLD Systems).
+- Nếu thầy yêu cầu test Muỗi hành, ưu tiên dùng bộ ảnh test thật trong thư mục 05_Muoi_hanh_Sau_nan/ (chưa từng thấy lúc train).

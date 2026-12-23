@@ -4,70 +4,63 @@ from __future__ import annotations
 
 import os
 import uuid
+import base64
 from collections import Counter
 from io import BytesIO
 from pathlib import Path
 from typing import Any
 
+import cv2
 import numpy as np
 from PIL import Image
 import torch  # Đã thêm: Thư viện lõi để quản lý GPU
+
+DEFAULT_MODEL_PATH = Path(__file__).resolve().parents[1] / "models" / "best.pt"
 
 
 class YoloService:
     """Nạp mô hình YOLO và xử lý ảnh nhận diện sâu hại."""
 
+    DEFAULT_MODEL_PATH = DEFAULT_MODEL_PATH
     MAX_IMAGE_BYTES = 5 * 1024 * 1024
     INFERENCE_IMAGE_SIZE = 640
     ALLOWED_FORMATS = {"JPEG", "PNG", "WEBP"}
+    CLASS_NAMES_BY_ID = {
+        0: "rice_leaf_roller",
+        1: "brown_planthopper",
+        2: "asiatic_rice_borer",
+        3: "rice_leaf_caterpillar",
+        4: "rice_gall_midge",
+    }
     LABEL_ALIASES = {
-        "0": "rice_leaf_roller",
         "rice_leaf_roller": "rice_leaf_roller",
         "rice_leaf_folder": "rice_leaf_roller",
         "cnaphalocrocis_medinalis": "rice_leaf_roller",
-        "1": "brown_planthopper",
-        "2": "yellow_rice_borer",
-        "3": "asiatic_rice_borer",
-        "4": "rice_leaf_caterpillar",
-        "5": "rice_shell_pest",
-        "6": "rice_gall_midge",
-        "7": "grain_spreader_thrips",
-        "8": "rice_stem_maggot",
         "rice_leaf_caterpillar": "rice_leaf_caterpillar",
         "marasmia_patnalis": "rice_leaf_caterpillar",
         "parnara_guttata": "rice_leaf_caterpillar",
-        "paddy_stem_maggot": "rice_stem_maggot",
-        "rice_stem_maggot": "rice_stem_maggot",
-        "steneotarsonemus_spinki": "rice_stem_maggot",
-        "panicle_rice_mite": "rice_stem_maggot",
         "asiatic_rice_borer": "asiatic_rice_borer",
         "chilo_suppressalis": "asiatic_rice_borer",
         "striped_stem_borer": "asiatic_rice_borer",
-        "yellow_rice_borer": "yellow_rice_borer",
-        "scirpophaga_incertulas": "yellow_rice_borer",
-        "stem_borer": "yellow_rice_borer",
         "rice_gall_midge": "rice_gall_midge",
         "orseolia_oryzae": "rice_gall_midge",
         "brown_planthopper": "brown_planthopper",
         "brown_plant_hopper": "brown_planthopper",
         "nilaparvata_lugens": "brown_planthopper",
-        "grain_spreader_thrips": "grain_spreader_thrips",
-        "rice_thrips": "grain_spreader_thrips",
-        "stenchaetothrips_biformis": "grain_spreader_thrips",
-        "rice_shell_pest": "rice_shell_pest",
-        "rice_caseworm": "rice_shell_pest",
-        "nymphula_depunctalis": "rice_shell_pest",
     }
     DISPLAY_NAMES = {
         "rice_leaf_roller": "Sâu cuốn lá nhỏ",
         "brown_planthopper": "Rầy nâu",
-        "yellow_rice_borer": "Sâu đục thân bướm 2 chấm",
         "asiatic_rice_borer": "Sâu đục thân 5 vạch",
         "rice_leaf_caterpillar": "Sâu cuốn lá lớn",
-        "rice_shell_pest": "Sâu phao",
-        "rice_gall_midge": "Muỗi hành (Sâu năng)",
-        "grain_spreader_thrips": "Bọ trĩ (Bù lạch)",
-        "rice_stem_maggot": "Nhện gié hại lúa",
+        "rice_gall_midge": "Muỗi hành / Sâu năn",
+    }
+    BOX_COLORS = {
+        0: (44, 160, 44),
+        1: (0, 165, 255),
+        2: (255, 144, 30),
+        3: (180, 105, 255),
+        4: (255, 191, 0),
     }
 
     @classmethod
@@ -80,14 +73,13 @@ class YoloService:
         self,
         model_path: str | Path | None = None,
         results_dir: str | Path | None = None,
-        confidence: float = 0.25,
+        confidence: float = 0.40,
     ) -> None:
         if not 0.0 <= confidence <= 1.0:
             raise ValueError("confidence phải nằm trong khoảng từ 0 đến 1.")
 
         self.project_root = Path(__file__).resolve().parents[2]
         self.results_dir = Path(results_dir or self.project_root / "Code" / "static" / "results")
-        self.results_dir.mkdir(parents=True, exist_ok=True)
         self.model_path = self._resolve_model_path(model_path)
         self.confidence = confidence
 
@@ -105,8 +97,71 @@ class YoloService:
         # Đã thêm: Nạp model thẳng vào GPU để tiết kiệm thời gian truyền dữ liệu
         self.model = YOLO(str(self.model_path)).to(self.device)
 
+    def predict_single(self, image_bytes: bytes) -> dict[str, Any]:
+        """Infer in memory and return detections plus an in-memory annotation."""
+        image = self._decode_image(image_bytes)
+        height, width = image.shape[:2]
+        predictions = self._infer(image)
+        prediction = predictions[0]
+        detections = self._extract_detections(prediction, width, height)
+        annotated = self.draw_boxes_from_coords(image.copy(), detections)
+        success, encoded = cv2.imencode(".jpg", annotated)
+        if not success:
+            raise RuntimeError("Không thể mã hóa ảnh kết quả.")
+        return {
+            "detections": detections,
+            "image_width": width,
+            "image_height": height,
+            "annotated_image_base64": base64.b64encode(encoded.tobytes()).decode("ascii"),
+        }
+
+    @classmethod
+    def draw_boxes_from_coords(
+        cls, image_bgr: np.ndarray, detections: list[dict[str, Any]]
+    ) -> np.ndarray:
+        """Draw validated detection coordinates without rerunning the model."""
+        width = image_bgr.shape[1]
+        thickness = max(1, round(width / 400))
+        font_scale = max(0.35, width / 1600)
+        for detection in detections:
+            class_id = int(detection["class_id"])
+            x1, y1, x2, y2 = (int(round(value)) for value in detection["bbox"])
+            color = cls.BOX_COLORS[class_id]
+            cv2.rectangle(image_bgr, (x1, y1), (x2, y2), color, thickness)
+            label = (
+                f'{cls.DISPLAY_NAMES[cls.CLASS_NAMES_BY_ID[class_id]]} '
+                f'{float(detection["confidence"]):.2f}'
+            )
+            text_y = max(0, y1 - max(4, round(8 * font_scale)))
+            cv2.putText(
+                image_bgr,
+                label,
+                (x1, text_y),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                font_scale,
+                color,
+                thickness,
+                cv2.LINE_AA,
+            )
+        return image_bgr
+
     def predict(self, image_bytes: bytes) -> dict[str, Any]:
         """Nhận diện ảnh bytes và trả về payload có thể lưu vào KetQuaAI_JSON."""
+        image = self._decode_image(image_bytes)
+        predictions = self._infer(image)
+        prediction = predictions[0]
+        objects = self._extract_objects(prediction)
+        output_path = self._save_annotated_image(prediction)
+        class_counts = dict(Counter(item["ma_lop_yolo"] for item in objects))
+
+        return {
+            "đường_dẫn_ảnh_kết_quả": self._relative_result_path(output_path),
+            "danh_sách_đối_tượng": objects,
+            "tổng_số_lượng_phát_hiện": len(objects),
+            "số_lượng_theo_lớp": class_counts,
+        }
+
+    def _decode_image(self, image_bytes: bytes) -> np.ndarray:
         if not isinstance(image_bytes, bytes) or not image_bytes:
             raise ValueError("image_bytes phải là bytes của một ảnh không rỗng.")
 
@@ -127,12 +182,15 @@ class YoloService:
                 "Dữ liệu tải lên không phải ảnh JPEG, PNG hoặc WebP hợp lệ."
             ) from exc
 
-        image_array = np.asarray(image)
+        return cv2.cvtColor(np.asarray(image), cv2.COLOR_RGB2BGR)
+
+    def _infer(self, image_bgr: np.ndarray) -> Any:
         try:
             predictions = self.model.predict(
-                source=image_array,
+                source=image_bgr,
                 conf=self.confidence,
                 imgsz=self.INFERENCE_IMAGE_SIZE,
+                agnostic_nms=True,  # Chống vẽ đè 2 nhãn khác loài lên cùng 1 cá thể sâu
                 device=self.device,  # Đã thêm: Ép luồng xử lý ảnh chạy qua GPU
                 verbose=False,
             )
@@ -141,18 +199,37 @@ class YoloService:
 
         if not predictions:
             raise RuntimeError("Mô hình YOLO không trả về kết quả suy luận.")
+        return predictions
 
-        prediction = predictions[0]
-        objects = self._extract_objects(prediction)
-        output_path = self._save_annotated_image(prediction)
-        class_counts = dict(Counter(item["ma_lop_yolo"] for item in objects))
-
-        return {
-            "đường_dẫn_ảnh_kết_quả": self._relative_result_path(output_path),
-            "danh_sách_đối_tượng": objects,
-            "tổng_số_lượng_phát_hiện": len(objects),
-            "số_lượng_theo_lớp": class_counts,
-        }
+    def _extract_detections(
+        self, prediction: Any, image_width: int, image_height: int
+    ) -> list[dict[str, Any]]:
+        boxes = prediction.boxes
+        if boxes is None:
+            return []
+        detections = []
+        for coordinates, class_id, confidence in zip(
+            boxes.xyxy.cpu().tolist(),
+            boxes.cls.cpu().tolist(),
+            boxes.conf.cpu().tolist(),
+            strict=True,
+        ):
+            class_id = int(class_id)
+            if class_id not in self.CLASS_NAMES_BY_ID:
+                continue
+            species = self.CLASS_NAMES_BY_ID[class_id]
+            detections.append(
+                {
+                    "class_id": class_id,
+                    "ma_lop_yolo": species,
+                    "ten_tieng_viet": self.DISPLAY_NAMES[species],
+                    "confidence": round(float(confidence), 6),
+                    "bbox": [round(float(value), 2) for value in coordinates],
+                    "image_width": image_width,
+                    "image_height": image_height,
+                }
+            )
+        return detections
 
     def _extract_objects(self, prediction: Any) -> list[dict[str, Any]]:
         boxes = prediction.boxes
@@ -169,8 +246,10 @@ class YoloService:
             xyxy, class_ids, confidences, strict=True
         ):
             class_id_int = int(class_id)
+            normalized_label = self.CLASS_NAMES_BY_ID.get(class_id_int)
+            if normalized_label is None:
+                continue
             raw_label = str(names[class_id_int])
-            normalized_label = self.normalize_yolo_label(raw_label)
             objects.append(
                 {
                     "ma_lop_yolo": normalized_label,
@@ -187,6 +266,7 @@ class YoloService:
         return objects
 
     def _save_annotated_image(self, prediction: Any) -> Path:
+        self.results_dir.mkdir(parents=True, exist_ok=True)
         filename = f"{uuid.uuid4().hex}.jpg"
         output_path = self.results_dir / filename
         prediction.names = {
@@ -207,10 +287,7 @@ class YoloService:
         candidates = (
             [Path(configured_path)]
             if configured_path
-            else [
-                self.project_root / "Code" / "runs" / "detect" / "train-3" / "weights" / "best.pt",
-                self.project_root / "Code" / "models" / "best.pt",
-            ]
+            else [DEFAULT_MODEL_PATH]
         )
 
         for candidate in candidates:

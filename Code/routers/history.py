@@ -59,14 +59,20 @@ def history(
 def _extract_confidence(result: Any) -> float | None:
     if not isinstance(result, dict):
         return None
-    objects = result.get("danh_sách_đối_tượng") or []
+    objects = result.get("detections") or result.get("danh_sách_đối_tượng") or []
     if not objects or not isinstance(objects[0], dict):
         return None
-    value = objects[0].get("độ_tin_cậy", objects[0].get("confidence"))
-    try:
-        return float(value) if value is not None else None
-    except (TypeError, ValueError):
-        return None
+    scores: list[float] = []
+    for item in objects:
+        if not isinstance(item, dict):
+            continue
+        value = item.get("độ_tin_cậy", item.get("confidence"))
+        try:
+            if value is not None:
+                scores.append(float(value))
+        except (TypeError, ValueError):
+            continue
+    return max(scores) if scores else None
 
 
 @router.delete("/api/history/{session_id}", status_code=status.HTTP_204_NO_CONTENT)

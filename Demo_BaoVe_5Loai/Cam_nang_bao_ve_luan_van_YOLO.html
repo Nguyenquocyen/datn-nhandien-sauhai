@@ -1,0 +1,1053 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Cẩm nang ôn tập và bảo vệ đồ án nhận diện sâu hại lúa bằng YOLO, DSS và RAG.">
+  <title>Cẩm nang bảo vệ luận văn — RICE PEST AI</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #172522;
+      --muted: #54645f;
+      --green: #176b4d;
+      --green-dark: #0c4934;
+      --green-pale: #eaf5ee;
+      --gold: #a76b12;
+      --gold-pale: #fff6df;
+      --red: #a53d35;
+      --red-pale: #fff0ed;
+      --line: #d9e3dd;
+      --paper: #ffffff;
+      --background: #f3f7f4;
+      --code: #14221f;
+      --shadow: 0 12px 35px rgba(27, 60, 44, .08);
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--background);
+      color: var(--ink);
+      font: 16px/1.68 "Segoe UI", Arial, sans-serif;
+    }
+    a { color: var(--green-dark); }
+    a:hover { color: #0b7650; }
+    code, pre, kbd { font-family: Consolas, "Courier New", monospace; }
+    code {
+      padding: .08rem .3rem;
+      border-radius: 4px;
+      background: #edf2ef;
+      font-size: .92em;
+    }
+    .page { max-width: 1160px; margin: 0 auto; padding: 26px; }
+    .hero {
+      position: relative;
+      overflow: hidden;
+      padding: clamp(30px, 6vw, 72px);
+      border-radius: 24px;
+      background:
+        radial-gradient(circle at 90% 15%, rgba(166, 214, 174, .28), transparent 28%),
+        linear-gradient(135deg, #0d4935 0%, #176b4d 58%, #2c8058 100%);
+      color: white;
+      box-shadow: var(--shadow);
+    }
+    .hero::after {
+      position: absolute;
+      right: -45px;
+      bottom: -155px;
+      width: 390px;
+      height: 390px;
+      border: 1px solid rgba(255,255,255,.17);
+      border-radius: 50%;
+      content: "";
+      box-shadow: 0 0 0 34px rgba(255,255,255,.04), 0 0 0 72px rgba(255,255,255,.035);
+    }
+    .eyebrow {
+      margin: 0 0 12px;
+      color: #c9ead4;
+      font-size: .82rem;
+      font-weight: 800;
+      letter-spacing: .13em;
+      text-transform: uppercase;
+    }
+    h1 { max-width: 880px; margin: 0; font-size: clamp(2rem, 5vw, 3.5rem); line-height: 1.12; }
+    .hero-subtitle { max-width: 780px; margin: 20px 0 0; color: #edf8ef; font-size: 1.1rem; }
+    .hero-meta { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 26px; }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 5px 11px;
+      border: 1px solid rgba(255,255,255,.28);
+      border-radius: 999px;
+      background: rgba(255,255,255,.1);
+      color: white;
+      font-size: .87rem;
+    }
+    .toolbar {
+      position: sticky;
+      z-index: 5;
+      top: 0;
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      margin: 18px 0;
+      padding: 10px 12px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: rgba(255,255,255,.94);
+      box-shadow: 0 4px 18px rgba(20,50,35,.06);
+      backdrop-filter: blur(8px);
+    }
+    .toolbar nav { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; }
+    .toolbar nav a, .button {
+      padding: 7px 10px;
+      border: 0;
+      border-radius: 8px;
+      background: var(--green-pale);
+      color: var(--green-dark);
+      font: inherit;
+      font-size: .88rem;
+      font-weight: 700;
+      text-decoration: none;
+      cursor: pointer;
+    }
+    .button:hover, .toolbar nav a:hover { background: #d8ecde; }
+    .layout { display: grid; grid-template-columns: minmax(0, 1fr) 250px; gap: 22px; align-items: start; }
+    main { min-width: 0; }
+    aside {
+      position: sticky;
+      top: 84px;
+      max-height: calc(100vh - 100px);
+      overflow: auto;
+      padding: 18px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: var(--paper);
+      box-shadow: var(--shadow);
+    }
+    aside h2 { margin: 0 0 10px; font-size: 1rem; }
+    aside ol { margin: 0; padding-left: 1.2rem; }
+    aside li { margin: 5px 0; font-size: .9rem; }
+    aside a { text-decoration: none; }
+    section.card {
+      margin: 0 0 20px;
+      padding: clamp(20px, 3vw, 32px);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background: var(--paper);
+      box-shadow: var(--shadow);
+      scroll-margin-top: 78px;
+    }
+    h2 { margin: 0 0 16px; color: var(--green-dark); font-size: clamp(1.42rem, 3vw, 2rem); line-height: 1.25; }
+    h3 { margin: 24px 0 8px; color: #1d5e43; font-size: 1.15rem; }
+    h4 { margin: 16px 0 6px; font-size: 1rem; }
+    p { margin: 9px 0; }
+    ul, ol { padding-left: 1.35rem; }
+    li { margin: 5px 0; }
+    .lead { color: #334842; font-size: 1.08rem; }
+    .note, .warning, .success {
+      margin: 16px 0;
+      padding: 14px 16px;
+      border-left: 4px solid var(--gold);
+      border-radius: 8px;
+      background: var(--gold-pale);
+    }
+    .warning { border-left-color: var(--red); background: var(--red-pale); }
+    .success { border-left-color: var(--green); background: var(--green-pale); }
+    .small { color: var(--muted); font-size: .9rem; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+    .mini-card {
+      padding: 16px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: #fbfdfb;
+    }
+    .mini-card h3, .mini-card h4 { margin-top: 0; }
+    .metric {
+      display: block;
+      color: var(--green-dark);
+      font-size: 1.55rem;
+      font-weight: 800;
+      line-height: 1.25;
+    }
+    .table-wrap { overflow-x: auto; margin: 14px 0; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 10px 12px; border: 1px solid var(--line); text-align: left; vertical-align: top; }
+    th { background: var(--green-pale); color: var(--green-dark); }
+    .flow {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(100px, 1fr));
+      gap: 9px;
+      margin: 18px 0;
+      align-items: stretch;
+    }
+    .flow-step {
+      position: relative;
+      padding: 13px 10px;
+      border: 1px solid #cfe2d4;
+      border-radius: 10px;
+      background: #f2faf4;
+      text-align: center;
+    }
+    .flow-step strong { display: block; color: var(--green-dark); }
+    .flow-step:not(:last-child)::after {
+      position: absolute;
+      top: 50%;
+      right: -12px;
+      z-index: 1;
+      color: var(--green);
+      content: "›";
+      font-size: 1.6rem;
+      font-weight: 800;
+      transform: translateY(-55%);
+    }
+    pre {
+      overflow-x: auto;
+      margin: 12px 0;
+      padding: 16px;
+      border: 1px solid #233b34;
+      border-radius: 10px;
+      background: var(--code);
+      color: #e6f4ea;
+      font-size: .88rem;
+      line-height: 1.55;
+      tab-size: 4;
+    }
+    pre code { padding: 0; background: transparent; color: inherit; }
+    .source {
+      display: inline-block;
+      margin: 4px 8px 4px 0;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: .9rem;
+    }
+    .question {
+      margin: 12px 0;
+      padding: 15px 17px;
+      border: 1px solid var(--line);
+      border-radius: 11px;
+      background: #fcfefc;
+      scroll-margin-top: 75px;
+    }
+    .question > p:first-child { margin-top: 0; }
+    .options { margin: 8px 0 10px; padding-left: 1.5rem; }
+    details {
+      margin-top: 10px;
+      padding: 9px 12px;
+      border-radius: 8px;
+      background: var(--green-pale);
+    }
+    summary { color: var(--green-dark); font-weight: 800; cursor: pointer; }
+    .answer { padding-top: 5px; }
+    .score {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 7px;
+      background: var(--green-pale);
+      color: var(--green-dark);
+      font-weight: 800;
+    }
+    .footer { padding: 24px 8px 10px; color: var(--muted); text-align: center; font-size: .9rem; }
+    @media (max-width: 900px) {
+      .layout { grid-template-columns: 1fr; }
+      aside { position: static; max-height: none; }
+      aside ol { columns: 2; }
+      .flow { grid-template-columns: 1fr; }
+      .flow-step:not(:last-child)::after {
+        top: auto; right: 50%; bottom: -18px; transform: translateX(50%) rotate(90deg);
+      }
+    }
+    @media (max-width: 620px) {
+      .page { padding: 12px; }
+      .toolbar { position: static; flex-direction: column; }
+      .grid-2, .grid-3 { grid-template-columns: 1fr; }
+      aside ol { columns: 1; }
+      th, td { padding: 8px; }
+    }
+    @media print {
+      body { background: white; font-size: 11pt; }
+      .page { max-width: none; padding: 0; }
+      .hero { border-radius: 0; box-shadow: none; print-color-adjust: exact; }
+      .toolbar, aside, .no-print { display: none !important; }
+      .layout { display: block; }
+      section.card { break-inside: auto; margin: 0 0 12px; padding: 18px; box-shadow: none; }
+      .question { break-inside: avoid; }
+      details > * { display: block !important; }
+      pre { white-space: pre-wrap; overflow-wrap: anywhere; print-color-adjust: exact; }
+      a { color: inherit; text-decoration: none; }
+      .flow { grid-template-columns: repeat(5, 1fr); }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header class="hero">
+      <p class="eyebrow">Cẩm nang học và bảo vệ đồ án</p>
+      <h1>RICE PEST AI</h1>
+      <p class="hero-subtitle">
+        Xây dựng Web App phân tích hình ảnh bằng AI để nhận diện sâu hại trên cây lúa
+        và hỗ trợ ra quyết định
+      </p>
+      <div class="hero-meta">
+        <span class="pill">YOLO11s · Object Detection</span>
+        <span class="pill">DSS · AHP · Gower KNN</span>
+        <span class="pill">FastAPI · MySQL · Gemini RAG</span>
+        <span class="pill">Tài liệu ôn tập trước hội đồng</span>
+      </div>
+    </header>
+
+    <div class="toolbar no-print">
+      <nav aria-label="Điều hướng nhanh">
+        <a href="#danh-gia">Đánh giá</a>
+        <a href="#de-tai">Đề tài</a>
+        <a href="#yolo">YOLO</a>
+        <a href="#dss">DSS</a>
+        <a href="#rag">RAG</a>
+        <a href="#trac-nghiem">Trắc nghiệm</a>
+        <a href="#bao-ve">Tập nói</a>
+      </nav>
+      <button class="button" type="button" onclick="window.print()">In / lưu PDF</button>
+    </div>
+
+    <div class="layout">
+      <main>
+        <section class="card" id="danh-gia">
+          <h2>1. Cách hiểu hiện tại và điểm cần sửa</h2>
+          <p class="lead">
+            Cách hiểu ban đầu của bạn đúng phần lớn về trình tự, khoảng
+            <span class="score">7/10</span>. Mô hình không “học” từ validation:
+            mô hình học bằng train; validation giúp theo dõi và chọn; test dùng để
+            đánh giá khả năng tổng quát hóa sau khi đã chốt mô hình.
+          </p>
+          <div class="success">
+            <strong>Cách nói chuẩn khi bảo vệ:</strong> “Mô hình cập nhật trọng số
+            trên tập train. Trong quá trình huấn luyện, tập validation được dùng để
+            theo dõi metric, chọn checkpoint tốt nhất và hỗ trợ early stopping.
+            Sau khi chốt checkpoint và quy trình suy luận, nhóm đánh giá trên tập
+            test độc lập; không dùng test để chỉnh tham số hay chọn mô hình.”
+          </div>
+          <p>
+            Nếu đánh giá cả mức độ sẵn sàng giải thích dự án hiện tại trước hội đồng,
+            nên xem là khoảng <strong>6.5–7/10 cho tới khi giải trình rõ</strong>
+            quy mô test, pseudo-label, ngưỡng confidence và các script chuẩn bị dữ
+            liệu khác phiên bản.
+          </p>
+          <div class="grid-2">
+            <div class="mini-card">
+              <h3>Điểm bạn hiểu đúng</h3>
+              <ul>
+                <li>Bài toán có 5 lớp sâu hại và dùng YOLO để nhận diện.</li>
+                <li>Train/validation/test có vai trò khác nhau.</li>
+                <li>Validation được dùng trong vòng chọn mô hình.</li>
+                <li>Test cần độc lập để báo cáo kết quả cuối.</li>
+              </ul>
+            </div>
+            <div class="mini-card">
+              <h3>Điểm cần nói chính xác hơn</h3>
+              <ul>
+                <li>Không được liên tục sửa mô hình theo test.</li>
+                <li>Chỉnh nhiều lần theo validation cũng có thể quá khớp validation.</li>
+                <li>Ảnh demo đẹp không thay thế metric trên toàn bộ test.</li>
+                <li>Phân biệt nhãn thật, nhãn giả, ngưỡng confidence và IoU.</li>
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        <section class="card" id="de-tai">
+          <h2>2. Đề tài giải quyết vấn đề gì?</h2>
+          <p>
+            Đề tài xây dựng một ứng dụng web hỗ trợ người dùng phân tích ảnh sâu hại
+            lúa, xem thông tin loài, lưu phiên phân tích và đưa ra gợi ý giải pháp.
+            Đây là một <strong>hệ thống tích hợp nhiều thành phần</strong>, không
+            chỉ là một mô hình YOLO.
+          </p>
+          <div class="flow" aria-label="Luồng xử lý chính">
+            <div class="flow-step"><strong>1. Người dùng</strong>Tải ảnh và nhập bối cảnh ruộng</div>
+            <div class="flow-step"><strong>2. FastAPI</strong>Kiểm tra đầu vào, định tuyến API</div>
+            <div class="flow-step"><strong>3. YOLO11s</strong>Trả lớp, confidence, bounding box</div>
+            <div class="flow-step"><strong>4. DSS</strong>Lọc/rank phương án, tìm ca tương tự</div>
+            <div class="flow-step"><strong>5. Web + DB</strong>Hiển thị, lưu lịch sử, tư vấn chatbot</div>
+          </div>
+          <div class="grid-3">
+            <article class="mini-card">
+              <h3>Thị giác máy tính</h3>
+              <p>YOLO11s phát hiện một hoặc nhiều đối tượng trong ảnh, định vị từng hộp và phân loại 5 loài.</p>
+            </article>
+            <article class="mini-card">
+              <h3>Hỗ trợ quyết định</h3>
+              <p>DSS kết hợp độ bao phủ, ràng buộc xung đột, AHP và Gower để xếp hạng phương án/case.</p>
+            </article>
+            <article class="mini-card">
+              <h3>Tri thức và hội thoại</h3>
+              <p>Chatbot truy xuất dữ liệu sâu hại/giải pháp từ cơ sở dữ liệu rồi tạo phản hồi bằng Gemini.</p>
+            </article>
+          </div>
+          <h3>Các công nghệ trong hệ thống</h3>
+          <ul>
+            <li><strong>Backend:</strong> FastAPI, SQLAlchemy và MySQL theo cấu hình dự án.</li>
+            <li><strong>Frontend:</strong> giao diện web trong templates/static; có luồng tải ảnh và hiển thị kết quả.</li>
+            <li><strong>AI ảnh:</strong> Ultralytics YOLO11s, PyTorch; model lưu dưới dạng checkpoint <code>.pt</code>.</li>
+            <li><strong>Dữ liệu:</strong> thông tin sâu hại, giải pháp, phiên phân tích, lịch sử và cấu hình DSS.</li>
+            <li><strong>Chat:</strong> truy xuất tri thức trong DB, Gemini streaming qua SSE.</li>
+          </ul>
+          <p class="small">
+            Nguồn hệ thống: <a href="Code/main.py">Code/main.py</a>,
+            <a href="Code/routers/analyze.py">Code/routers/analyze.py</a>,
+            <a href="Code/services/yolo_service.py">Code/services/yolo_service.py</a>.
+          </p>
+        </section>
+
+        <section class="card" id="yolo">
+          <h2>3. YOLO và pipeline dữ liệu</h2>
+          <h3>3.1. YOLO đang dự đoán những gì?</h3>
+          <p>
+            Với mỗi đối tượng được phát hiện, mô hình tạo ra một
+            <strong>bounding box</strong>, class ID/tên lớp và confidence. Đây là
+            object detection, khác với phân loại ảnh vốn chỉ gán một nhãn cho toàn ảnh.
+            Hệ thống đang ánh xạ 5 lớp theo thứ tự ID 0–4.
+          </p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>ID</th><th>Nhãn trong model</th><th>Tên hiển thị trong ứng dụng</th></tr></thead>
+              <tbody>
+                <tr><td>0</td><td>rice_leaf_roller</td><td>Sâu cuốn lá nhỏ</td></tr>
+                <tr><td>1</td><td>brown_planthopper</td><td>Rầy nâu</td></tr>
+                <tr><td>2</td><td>asiatic_rice_borer</td><td>Sâu đục thân 5 vạch</td></tr>
+                <tr><td>3</td><td>rice_leaf_caterpillar</td><td>Sâu cuốn lá lớn</td></tr>
+                <tr><td>4</td><td>rice_gall_midge</td><td>Muỗi hành / Sâu năn</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>
+            Thứ tự phải thống nhất giữa nhãn dataset, YAML, checkpoint, backend và
+            giao diện. Cấu hình lớp hiện có tại
+            <a href="Code/training/rice_pests.yaml">rice_pests.yaml</a> và
+            ánh xạ ứng dụng tại
+            <a href="Code/services/yolo_service.py">yolo_service.py</a>.
+          </p>
+
+          <h3>3.2. Tách tập dữ liệu đúng cách</h3>
+          <div class="grid-3">
+            <div class="mini-card"><span class="metric">Train</span><strong>Học tham số</strong><br>Gradient/loss cập nhật trọng số.</div>
+            <div class="mini-card"><span class="metric">Validation</span><strong>Chọn và theo dõi</strong><br>So sánh checkpoint, phát hiện quá khớp, dừng sớm.</div>
+            <div class="mini-card"><span class="metric">Test</span><strong>Đánh giá cuối</strong><br>Chỉ dùng sau khi đã chốt mô hình/quy trình.</div>
+          </div>
+          <p>Dataset YAML đang trỏ tới ba split riêng:</p>
+          <pre><code>path: .../Code/datasets/rice_pests_5classes
+train: images/train
+val: images/val
+test: images/test
+
+names:
+  0: rice_leaf_roller
+  1: brown_planthopper
+  2: asiatic_rice_borer
+  3: rice_leaf_caterpillar
+  4: rice_gall_midge</code></pre>
+          <a class="source" href="Code/training/rice_pests.yaml">Mở rice_pests.yaml</a>
+
+          <h3>3.3. Thực tế dữ liệu trong workspace đã kiểm tra</h3>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Split</th><th>Số ảnh</th><th>Số bounding box/nhãn</th><th>Ghi chú</th></tr></thead>
+              <tbody>
+                <tr><td>Train</td><td>1.225</td><td>1.481</td><td>1.001 ảnh có tiền tố <code>pseudo_</code>, 224 ảnh còn lại</td></tr>
+                <tr><td>Validation</td><td>48</td><td>48</td><td>Ít mẫu để ước lượng ổn định</td></tr>
+                <tr><td>Test</td><td>48</td><td>51</td><td>Test hiện khá nhỏ; cần nêu hạn chế</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="warning">
+            Tỷ lệ hiện tại xấp xỉ 92,7% train, 3,6% validation, 3,6% test theo số ảnh.
+            Không có một tỷ lệ chia duy nhất đúng cho mọi đề tài, nhưng 48 ảnh test
+            là ít để kết luận mạnh về khả năng tổng quát hóa. Nên tăng số ảnh
+            gán nhãn thật ở validation/test, chia có phân tầng theo lớp và nhóm
+            theo cây/ruộng/lần chụp để tránh ảnh gần giống lọt sang nhiều split.
+          </div>
+          <p class="small">
+            Đây là số liệu kiểm kê thư mục hiện có, không phải tỷ lệ hard-coded trong
+            mọi script. Nên lưu manifest split và thống kê theo lớp kèm phiên bản dữ liệu.
+          </p>
+
+          <h3>3.4. Teacher–Student và pseudo-label</h3>
+          <p>
+            Quy trình bán giám sát dùng một model Teacher để dự đoán nhãn giả cho
+            ảnh bổ sung; sau khi lọc/kiểm tra, nhãn giả chỉ được thêm vào train để
+            huấn luyện Student. Trong workspace hiện có 1.001 ảnh pseudo-label
+            trong 1.225 ảnh train. Tỷ lệ nhãn giả lớn nên cần báo cáo cách kiểm tra
+            và nguy cơ nhiễu nhãn.
+          </p>
+          <pre><code># auto_label_dummy.py: chỉ giữ lớp đã biết và confidence đủ ngưỡng
+results = model.predict(source=str(image_path), conf=confidence, imgsz=640)
+...
+if class_id not in known_classes or class_id not in CLASS_NAMES:
+    continue
+
+# Chỉ ghép pseudo-label vào train khi người chạy bật --merge
+if args.merge:
+    merge_rescued(candidates, selected_pairs)</code></pre>
+          <p>
+            Điểm cần trả lời chính xác: script train hiện khởi tạo từ
+            <code>yolo11s.pt</code>, còn script gán nhãn giả nhận trọng số qua
+            <code>--weights</code>. Vì thế, có thể mô tả là Teacher tạo pseudo-label
+            và Student fine-tune từ pretrained YOLO11s trên tập mở rộng; không khẳng
+            định Student khởi tạo từ checkpoint Teacher nếu không có bằng chứng khác.
+          </p>
+          <a class="source" href="auto_label_dummy.py">Mở auto_label_dummy.py</a>
+          <a class="source" href="clean_boxes.py">Mở clean_boxes.py</a>
+          <a class="source" href="Code/training/train_yolo.py">Mở train_yolo.py</a>
+
+          <h3>3.5. Nhãn YOLO và augmentation</h3>
+          <p>
+            Một dòng nhãn detection là
+            <code>class_id x_center y_center width height</code>; bốn tọa độ đã
+            chuẩn hóa theo chiều rộng/chiều cao ảnh, thường nằm trong khoảng 0–1.
+            Khi lật/biến đổi ảnh, bbox phải được cập nhật theo cùng phép biến đổi.
+          </p>
+          <pre><code>0 0.512000 0.438000 0.126000 0.184000
+
+# Augmentation minh họa trong prepare_data.py
+A.HorizontalFlip(p=0.5)
+A.RandomBrightnessContrast(
+    brightness_limit=0.2,
+    contrast_limit=0.2,
+    p=0.5,
+)</code></pre>
+          <p>
+            Augmentation chỉ nên tác động lên train; validation/test giữ dữ liệu
+            nguyên trạng để phép đo có ý nghĩa. Lưu ý
+            <a href="Code/training/prepare_data.py">prepare_data.py</a> hiện còn
+            khai báo <code>NUM_CLASSES = 9</code> và tỷ lệ 70/20/10; đó là script
+            khác với YAML đang dùng 5 lớp. Trước bảo vệ, cần mô tả đúng pipeline
+            tạo dataset đang được huấn luyện.
+          </p>
+        </section>
+
+        <section class="card" id="train-code">
+          <h2>4. Đọc code train và đánh giá</h2>
+          <p>Đoạn dưới đây là phần cốt lõi trong script hiện hành:</p>
+          <pre><code>initial_weights = (
+    str(PRETRAINED_WEIGHTS)
+    if PRETRAINED_WEIGHTS.is_file()
+    else "yolo11s.pt"
+)
+model = YOLO(initial_weights)
+training_results = model.train(
+    data=str(DATASET_CONFIG),
+    epochs=150,
+    imgsz=640,
+    batch=8,
+    device="cuda",
+    patience=40,
+    pretrained=True,
+    seed=42,
+    box=7.5,
+)</code></pre>
+          <p>
+            Ý nghĩa: dùng trọng số pretrained làm khởi tạo; huấn luyện tối đa 150
+            epoch; ảnh đầu vào 640; batch 8; dùng CUDA; early stopping patience 40;
+            seed 42 để tăng khả năng tái lập. Một số tham số mặc định của
+            Ultralytics (optimizer/augmentation...) cũng nằm trong file cấu hình
+            kết quả run, không phải tất cả đều được truyền trực tiếp trong đoạn
+            gọi trên.
+          </p>
+          <pre><code>best_weights = save_dir / "weights" / "best.pt"
+best_model = YOLO(str(best_weights))
+test_metrics = best_model.val(
+    data=str(DATASET_CONFIG),
+    split="test",
+    imgsz=640,
+    batch=8,
+    device="cuda",
+    plots=True,
+)</code></pre>
+          <div class="warning">
+            Trong lời gọi <code>val(..., split="test")</code> ở script hiện tại
+            không truyền <code>conf=0.40</code>. Ứng dụng inference lại dùng
+            <code>confidence=0.40</code>. Nếu luận văn báo confusion matrix ở
+            ngưỡng 0.40, hãy ghi rõ câu lệnh/thiết lập tạo ma trận đó. Đánh giá mAP
+            qua nhiều ngưỡng confidence và confusion matrix ở ngưỡng chạy thực tế
+            là hai mục nên trình bày tách biệt.
+          </div>
+          <p>
+            Tại thời điểm kiểm tra workspace, hash SHA-256 của
+            <code>Code/models/best.pt</code> trùng với
+            <code>Code/runs/detect/train-4/weights/best.pt</code>. Khi nộp/demo lại,
+            nên lưu hash hoặc manifest để chứng minh checkpoint phục vụ web là
+            checkpoint đã đánh giá.
+          </p>
+          <a class="source" href="Code/training/train_yolo.py">Code train/test</a>
+          <a class="source" href="Code/runs/detect/train-4/args.yaml">Cấu hình run train-4</a>
+          <a class="source" href="Code/runs/detect/train-4/results.csv">Kết quả từng epoch</a>
+        </section>
+
+        <section class="card" id="metrics">
+          <h2>5. Chỉ số đánh giá cần nói được</h2>
+          <div class="grid-2">
+            <div class="mini-card">
+              <h3>IoU</h3>
+              <p><code>IoU = diện tích giao / diện tích hợp</code> giữa hộp dự đoán và hộp thật. IoU cao hơn nghĩa là hai hộp chồng lấp tốt hơn.</p>
+            </div>
+            <div class="mini-card">
+              <h3>Precision</h3>
+              <p><code>TP / (TP + FP)</code>. Trong số các đối tượng mô hình dự đoán, bao nhiêu dự đoán đúng? Precision thấp thường có nhiều báo động giả.</p>
+            </div>
+            <div class="mini-card">
+              <h3>Recall</h3>
+              <p><code>TP / (TP + FN)</code>. Trong số đối tượng thật, mô hình tìm được bao nhiêu? Recall thấp nghĩa là bỏ sót nhiều.</p>
+            </div>
+            <div class="mini-card">
+              <h3>AP và mAP</h3>
+              <p>AP là diện tích dưới đường Precision–Recall cho một lớp. mAP là trung bình AP qua các lớp và tiêu chí IoU tương ứng.</p>
+            </div>
+          </div>
+          <ul>
+            <li><strong>mAP@0.5:</strong> tính AP khi một dự đoán được coi là đúng nếu IoU đạt ít nhất 0.5.</li>
+            <li><strong>mAP@0.5:0.95:</strong> trung bình trên các ngưỡng IoU từ 0.50 đến 0.95, thường khắt khe hơn về vị trí hộp.</li>
+            <li><strong>Confidence threshold:</strong> lọc dự đoán theo điểm tin cậy, ví dụ ngưỡng 0.40 của service.</li>
+            <li><strong>NMS IoU threshold:</strong> kiểm soát việc loại hộp dự đoán trùng nhau; không đồng nghĩa confidence threshold.</li>
+          </ul>
+          <p>
+            Không nên gọi mAP là “độ chính xác của toàn bộ ảnh”. Khi trình bày, nói
+            rõ từng metric trả lời câu hỏi nào, đồng thời báo cáo kết quả từng lớp
+            và confusion matrix.
+          </p>
+        </section>
+
+        <section class="card" id="ket-qua">
+          <h2>6. Kết quả hiện ghi trong báo cáo và cách diễn giải</h2>
+          <div class="grid-3">
+            <div class="mini-card"><span class="metric">0,765</span>Precision test được báo cáo</div>
+            <div class="mini-card"><span class="metric">0,724</span>Recall test được báo cáo</div>
+            <div class="mini-card"><span class="metric">0,780</span>mAP@0.5 test được báo cáo</div>
+            <div class="mini-card"><span class="metric">0,460</span>mAP@0.5:0.95 test được báo cáo</div>
+            <div class="mini-card"><span class="metric">48 / 51</span>Ảnh test / đối tượng nhãn thật</div>
+            <div class="mini-card"><span class="metric">0,300</span>Recall báo cáo của lớp Sâu cuốn lá lớn</div>
+          </div>
+          <p>
+            Diễn giải: kết quả tổng thể cho thấy mô hình nhận diện được một phần
+            đáng kể đối tượng, nhưng vẫn có cả dự đoán sai và bỏ sót. mAP@0.5:0.95
+            thấp hơn mAP@0.5 là bình thường vì tiêu chí định vị hộp nghiêm ngặt hơn.
+            Kết quả của lớp Sâu cuốn lá lớn là hạn chế cần nêu công khai; báo cáo
+            ghi 3/10 đối tượng được nhận diện đúng tại ngưỡng vận hành được nêu.
+          </p>
+          <div class="warning">
+            Test chỉ có 48 ảnh và 51 đối tượng thật. Vì vậy, không nên kết luận
+            “mô hình tổng quát tốt cho mọi điều kiện ngoài đồng” chỉ dựa vào một
+            điểm mAP. Hãy nêu phạm vi dữ liệu, hạn chế mẫu và kế hoạch thu thập thêm
+            ảnh thực địa.
+          </div>
+          <p>
+            Khi cần đối chiếu kết quả chi tiết, mở
+            <a href="Code/runs/detect/test-3">thư mục test-3</a> và phần kết quả
+            trong <a href="1150080164_Nguyễn Quốc Yên_11ĐH_CNPM2_ĐATN_HoanThienChuanNop.docx">báo cáo luận văn</a>.
+          </p>
+        </section>
+
+        <section class="card" id="deployment">
+          <h2>7. Từ model đến ứng dụng web</h2>
+          <p>
+            Service đọc ảnh upload, kiểm tra định dạng/kích thước, đổi ảnh sang
+            mảng BGR, gọi YOLO inference, trích tọa độ và lớp, vẽ bounding box rồi
+            trả kết quả cho API. Model không tự đưa ra kết luận nông học toàn diện.
+          </p>
+          <pre><code>self.model = YOLO(str(self.model_path)).to(self.device)
+
+predictions = self.model.predict(
+    source=image_bgr,
+    conf=self.confidence,
+    imgsz=self.INFERENCE_IMAGE_SIZE,
+    device=self.device,
+    verbose=False,
+)</code></pre>
+          <p>
+            API <code>/api/analyze/single</code> dùng inference không lưu phiên;
+            luồng <code>/api/analyze</code> có thể nối kết quả YOLO với dữ liệu
+            sâu hại, DSS và lưu phiên người dùng. Khi người dùng chốt phiên, hệ
+            thống có bước xác nhận/kiểm tra metadata.
+          </p>
+          <div class="note">
+            Số bounding box trên ảnh chỉ là số đối tượng phát hiện trong ảnh mẫu.
+            Trong hệ thống có phép tính <code>số hộp / diện tích người dùng nhập</code>
+            để ước lượng mức mật độ; đây là chỉ số hỗ trợ theo dữ liệu ảnh, không
+            đồng nhất với điều tra mật độ chuẩn ngoài ruộng.
+          </div>
+          <a class="source" href="Code/services/yolo_service.py">YOLO service</a>
+          <a class="source" href="Code/routers/analyze.py">API phân tích</a>
+          <a class="source" href="Code/main.py">Ứng dụng FastAPI</a>
+        </section>
+
+        <section class="card" id="dss">
+          <h2>8. DSS: từ loài sâu đến gợi ý phương án</h2>
+          <p>
+            DSS là lớp hỗ trợ ra quyết định dựa trên dữ liệu/quy tắc và tiêu chí;
+            nó không phải thành phần “YOLO khác”. Trong dự án, các bước chính gồm:
+          </p>
+          <ol>
+            <li><strong>Set cover:</strong> tìm các gói giải pháp có thể bao phủ các loài sâu đã phát hiện, ưu tiên các tập giải pháp tối thiểu.</li>
+            <li><strong>Ràng buộc xung đột:</strong> loại gói có giải pháp cấm dùng chung; với giải pháp cần cách ly, biểu diễn thứ tự thành cạnh trong đồ thị.</li>
+            <li><strong>Kiểm tra chu trình/lịch:</strong> nếu đồ thị cách ly có chu trình thì gói không thể sắp lịch hợp lệ; nếu không, tính ngày bắt đầu theo thứ tự topo.</li>
+            <li><strong>AHP:</strong> lấy trọng số tiêu chí từ ma trận so sánh cặp; từ chối ma trận nếu <code>CR &gt; 0.1</code>.</li>
+            <li><strong>Gower KNN:</strong> đo mức tương đồng ca lịch sử với điều kiện hiện tại gồm biến số và biến phân loại.</li>
+          </ol>
+          <h3>AHP trong đồ án</h3>
+          <p>
+            Bốn tiêu chí code sử dụng là <strong>hiệu quả, chi phí, thời gian,
+            an toàn</strong>. Ma trận AHP 4×4 có 6 so sánh cặp độc lập; ma trận
+            phải dương, đường chéo bằng 1, có tính nghịch đảo và CR không vượt
+            0.1. Các phương án được chuẩn hóa theo từng tiêu chí rồi tính tổng
+            có trọng số.
+          </p>
+          <pre><code>CRITERIA = ("hieu_qua", "chi_phi", "thoi_gian", "an_toan")
+
+# AHP: dùng trọng số từ ma trận để chấm phương án
+score = sum(weights[col] * normalized[col][index] for col in range(4))
+
+# Ràng buộc nhất quán
+if consistency_ratio > 0.1:
+    raise ValueError("Ma trận AHP không nhất quán")</code></pre>
+          <h3>Gower KNN</h3>
+          <p>
+            Code hiện so sánh 3 biến số đã chuẩn hóa (nhiệt độ, độ ẩm, mật độ)
+            và 2 biến phân loại (giai đoạn lúa, mùa vụ). Khoảng cách là trung bình
+            các sai khác; similarity được hiển thị theo
+            <code>(1 - distance) × 100%</code>. Đây là tìm ca tương tự, không phải
+            một mô hình học sâu.
+          </p>
+          <a class="source" href="Code/services/dss_service.py">DSSService: set cover, CSP, AHP, Gower</a>
+          <a class="source" href="Code/routers/analyze.py">API /api/dss, /api/ahp, /api/knn</a>
+        </section>
+
+        <section class="card" id="rag">
+          <h2>9. Chatbot RAG và giới hạn cần trình bày</h2>
+          <p>
+            Luồng chat tạo context từ phiên phân tích hoặc tìm các bản ghi sâu hại/
+            giải pháp trong DB, sau đó truyền context cùng câu hỏi đến Gemini.
+            Phản hồi được stream về trình duyệt bằng Server-Sent Events (SSE).
+          </p>
+          <pre><code>context = _chat_service.build_context(
+    payload.ma_phien_context,
+    db,
+    payload.noi_dung,
+)
+
+for chunk in _chat_service.generate_streaming_response(
+    payload.noi_dung, context, history
+):
+    yield _sse("delta", chunk)</code></pre>
+          <div class="warning">
+            Cần mô tả implementation đúng như code: chatbot ưu tiên context từ
+            database, nhưng system prompt hiện cho phép Gemini dùng kiến thức nền
+            khi context thiếu. Vì thế, đừng khẳng định chatbot chỉ trả lời từ DB
+            tuyệt đối hoặc không thể hallucinate. Hướng cải thiện là yêu cầu câu
+            trả lời gắn nguồn, không có bằng chứng thì nói thiếu dữ liệu, và đánh
+            giá độ đúng trên bộ câu hỏi chuẩn.
+          </div>
+          <p>
+            Việc truy xuất hiện thực hiện tìm kiếm từ khóa SQL trên các trường tên
+            sâu, tên khoa học, vòng đời, triệu chứng và nối với giải pháp; chưa nên
+            gọi đây là vector search nếu không có embedding/vector database trong
+            pipeline thực tế.
+          </p>
+          <a class="source" href="Code/services/chat_service.py">ChatbotRAGService</a>
+          <a class="source" href="Code/services/llm_service.py">GeminiLLMAdapter</a>
+          <a class="source" href="Code/routers/chat.py">Chat API và SSE</a>
+        </section>
+
+        <section class="card" id="cau-hoi-hoi-dong">
+          <h2>10. Những câu hội đồng có thể hỏi và cách trả lời</h2>
+          <div class="question">
+            <h3>Vì sao chọn YOLO thay vì chỉ phân loại ảnh?</h3>
+            <p>Vì ứng dụng cần biết sâu nằm ở đâu và có thể có nhiều cá thể/lớp trong một ảnh. Detection trả về hộp, lớp và confidence; classification thường chỉ gán nhãn cho toàn ảnh.</p>
+          </div>
+          <div class="question">
+            <h3>Validation có trực tiếp cập nhật trọng số không?</h3>
+            <p>Không. Trọng số được tối ưu bằng dữ liệu train. Validation dùng đo chất lượng và hỗ trợ chọn checkpoint/dừng sớm; không nên nhầm validation với train.</p>
+          </div>
+          <div class="question">
+            <h3>Nếu đã dùng validation để chọn mô hình, vì sao còn cần test?</h3>
+            <p>Chọn mô hình theo validation khiến quyết định phát triển đã phụ thuộc phần nào vào validation. Test độc lập giúp ước lượng cuối ít thiên lệch hơn, với điều kiện không dùng test để chỉnh tiếp.</p>
+          </div>
+          <div class="question">
+            <h3>Vì sao model dùng pretrained?</h3>
+            <p>Transfer learning tận dụng đặc trưng đã học từ dữ liệu lớn, thường giúp hội tụ nhanh và hiệu quả hơn khi dữ liệu chuyên ngành hạn chế. Cần nêu rõ pretrained checkpoint, dataset chuyên ngành và phiên bản cuối.</p>
+          </div>
+          <div class="question">
+            <h3>Vì sao pseudo-label có thể làm giảm chất lượng?</h3>
+            <p>Nhãn giả chứa lỗi dự đoán của Teacher. Nếu Student học nhiều nhãn giả sai, lỗi có thể được củng cố. Cần lọc theo confidence/geometry, kiểm tra mẫu thủ công và báo cáo tỷ lệ nhãn giả trên train.</p>
+          </div>
+          <div class="question">
+            <h3>Confidence 0.4 được chọn dựa trên đâu?</h3>
+            <p>Ngưỡng vận hành nên được chọn trên validation theo cân bằng Precision/Recall và chi phí bỏ sót/báo động giả. Sau khi chốt, giữ cố định khi báo cáo test; không chọn ngưỡng bằng test.</p>
+          </div>
+          <div class="question">
+            <h3>Ứng dụng có thể thay thế chuyên gia nông nghiệp không?</h3>
+            <p>Không. Đây là công cụ hỗ trợ nhận diện và ra quyết định dựa trên dữ liệu hiện có. Kết quả phụ thuộc chất lượng ảnh, nhãn, độ đại diện dữ liệu và người dùng cần kiểm tra khuyến nghị trước khi áp dụng.</p>
+          </div>
+          <div class="question">
+            <h3>Hạn chế lớn nhất hiện tại là gì?</h3>
+            <p>Test còn nhỏ; lớp Sâu cuốn lá lớn có Recall thấp theo báo cáo; pseudo-label chiếm phần lớn train; cần tăng dữ liệu thực địa có nhãn thật, làm rõ tính tái lập và tách ảnh demo khỏi test.</p>
+          </div>
+        </section>
+
+        <section class="card" id="trac-nghiem">
+          <h2>11. Bộ 20 câu trắc nghiệm tự kiểm tra</h2>
+          <p class="small">Hãy tự chọn A/B/C/D trước, sau đó mở phần “Đáp án và giải thích”. Có thể dùng Ctrl+P để lưu/ in tài liệu.</p>
+
+          <article class="question" id="q1">
+            <p><strong>Câu 1.</strong> Bài toán YOLO trong đồ án thuộc loại nào?</p>
+            <ol class="options" type="A">
+              <li>Phân loại toàn ảnh thành đúng một lớp.</li>
+              <li>Phát hiện đối tượng: dự đoán vị trí hộp và lớp của từng đối tượng.</li>
+              <li>Phân đoạn từng pixel.</li>
+              <li>Dự đoán số lượng sâu từ tên file.</li>
+            </ol>
+            <details><summary>Đáp án và giải thích</summary><div class="answer">
+              <strong>B.</strong> Detection dự đoán cả vị trí và lớp, khác classification chỉ gán nhãn toàn ảnh.
+              Code inference trích hộp và class ở <a href="Code/services/yolo_service.py">yolo_service.py</a>.
+            </div></details>
+          </article>
+
+          <article class="question" id="q2">
+            <p><strong>Câu 2.</strong> Vai trò của <code>yolo11s.pt</code> trong lệnh train là gì?</p>
+            <ol class="options" type="A"><li>File test cuối cùng.</li><li>Trọng số khởi tạo pretrained để transfer learning.</li><li>File chứa nhãn bounding box.</li><li>File confusion matrix.</li></ol>
+            <details><summary>Đáp án và giải thích</summary><div class="answer"><strong>B.</strong> Script khởi tạo YOLO từ trọng số pretrained rồi fine-tune trên dataset 5 lớp: <a href="Code/training/train_yolo.py">train_yolo.py</a>.</div></details>
+          </article>
+
+          <article class="question" id="q3">
+            <p><strong>Câu 3.</strong> Tập train được dùng chủ yếu để làm gì?</p>
+            <ol class="options" type="A"><li>Đo kết quả khách quan cuối cùng.</li><li>Cập nhật trọng số mô hình nhằm giảm loss.</li><li>Chọn ảnh đẹp cho báo cáo.</li><li>Đặt confidence cuối cùng.</li></ol>
+            <details><summary>Đáp án và giải thích</summary><div class="answer"><strong>B.</strong> Mô hình học đặc trưng và cập nhật tham số từ train qua lệnh <code>model.train(...)</code>: <a href="Code/training/train_yolo.py">train_yolo.py</a>.</div></details>
+          </article>
+
+          <article class="question" id="q4">
+            <p><strong>Câu 4.</strong> Validation được dùng thế nào?</p>
+            <ol class="options" type="A"><li>Cập nhật trọng số như train.</li><li>Theo dõi chất lượng, chọn checkpoint và hỗ trợ dừng sớm.</li><li>Chỉ dùng tạo nhãn giả.</li><li>Thay thế test.</li></ol>
+            <details><summary>Đáp án và giải thích</summary><div class="answer"><strong>B.</strong> Validation dùng theo dõi metric và chọn mô hình trong quá trình phát triển; không phải tập train để cập nhật gradient. Script cấu hình early stopping tại <a href="Code/training/train_yolo.py">train_yolo.py</a>.</div></details>
+          </article>
+
+          <article class="question" id="q5">
+            <p><strong>Câu 5.</strong> Thực hành nào đúng với test?</p>
+            <ol class="options" type="A"><li>Chạy test mỗi epoch để chọn checkpoint.</li><li>Dùng test chỉnh conf đến khi điểm đẹp.</li><li>Để riêng test đến khi chốt mô hình rồi đánh giá cuối.</li><li>Gộp test vào train sau khi xem kết quả.</li></ol>
+            <details><summary>Đáp án và giải thích</summary><div class="answer"><strong>C.</strong> Script nạp <code>best.pt</code> sau train rồi đánh giá với <code>split="test"</code>: <a href="Code/training/train_yolo.py">train_yolo.py</a>. Không dùng kết quả test để tiếp tục chỉnh mô hình.</div></details>
+          </article>
+
+          <article class="question" id="q6">
+            <p><strong>Câu 6.</strong> <code>best.pt</code> khác <code>last.pt</code> thế nào?</p>
+            <ol class="options" type="A"><li>best là checkpoint tốt nhất theo tiêu chí validation; last là checkpoint cuối.</li><li>best là model test, last là model train.</li><li>Hai file luôn giống nhau.</li><li>last luôn chính xác hơn.</li></ol>
+            <details><summary>Đáp án và giải thích</summary><div class="answer"><strong>A.</strong> best được chọn theo tiêu chí theo dõi trong train/validation; last là trọng số cuối cùng được lưu. Script lấy file <code>weights/best.pt</code> sau train.</div></details>
+          </article>
+
+          <article class="question" id="q7">
+            <p><strong>Câu 7.</strong> <code>patience=40</code> gần nghĩa nhất là gì?</p>
+            <ol class="options" type="A"><li>Huấn luyện đúng 40 epoch.</li><li>Tối đa 40 lớp.</li><li>Dừng sớm nếu tiêu chí không cải thiện đủ lâu.</li><li>Chờ 40 giây trước khi đánh giá.</li></ol>
+            <details><summary>Đáp án và giải thích</summary><div class="answer"><strong>C.</strong> Đây là tham số early stopping; số epoch thực tế có thể ít hơn giới hạn 150 nếu không cải thiện. Cấu hình nằm trong <a href="Code/training/train_yolo.py">train_yolo.py</a>.</div></details>
+          </article>
+
+          <article class="question" id="q8">
+            <p><strong>Câu 8.</strong> Teacher–Student/pseudo-label trong dự án nên mô tả thế nào?</p>
+            <ol class="options" type="A"><li>Test tự sinh nhãn cho train.</li><li>Teacher tạo nhãn giả cho dữ liệu bổ sung; Student học trên train đã mở rộng.</li><li>Student chỉ inference, không train.</li><li>Validation đổi thành pseudo-label.</li></ol>
+            <details><summary>Đáp án và giải thích</summary><div class="answer"><strong>B.</strong> Script gán nhãn giả dùng trọng số truyền vào, tạo các dự đoán và chỉ ghép vào train khi bật <code>--merge</code>: <a href="auto_label_dummy.py">auto_label_dummy.py</a>. Workspace hiện có 1.001 ảnh pseudo trong 1.225 ảnh train.</div></details>
+          </article>
+
+          <article class="question" id="q9">
+            <p><strong>Câu 9.</strong> Class-constrained pseudo-label bảo đảm điều gì?</p>
+            <ol class="options" type="A"><li>Mọi bbox đúng tuyệt đối.</li><li>Chỉ giữ lớp dự đoán thuộc tập cho phép; vẫn phải kiểm tra hộp/nhãn.</li><li>Loại bỏ hết false positive.</li><li>Biến detection thành classification.</li></ol>
+            <details><summary>Đáp án và giải thích</summary><div class="answer"><strong>B.</strong> Ràng buộc lớp không xác minh tọa độ hoặc tính đúng của dự đoán. Code bỏ class ngoài danh sách cho phép tại <a href="auto_label_dummy.py">auto_label_dummy.py</a>; vẫn cần audit nhãn giả.</div></details>
+          </article>
+
+          <article class="question" id="q10">
+            <p><strong>Câu 10.</strong> Một dòng nhãn YOLO dạng detection gồm gì?</p>
+            <ol class="options" type="A"><li><code>class_id x1 y1 x2 y2</code> theo pixel.</li><li><code>class_id x_center y_center width height</code> chuẩn hóa.</li><li><code>filename class confidence</code>.</li><li>Chỉ có class ID.</li></ol>
+            <details><summary>Đáp án và giải thích</summary><div class="answer"><strong>B.</strong> Định dạng nhãn có 5 giá trị, class ID và bốn tọa độ/tỷ lệ chuẩn hóa. Bộ kiểm tra nằm ở <a href="Code/training/prepare_data.py">prepare_data.py</a>.</div></details>
+          </article>
+
+          <article class="question" id="q11">
+            <p><strong>Câu 11.</strong> Augmentation nên áp dụng chủ yếu ở đâu?</p>
+            <ol class="options" type="A"><li>Train, đồng bộ biến đổi bbox với ảnh.</li><li>Test để tăng số đánh giá.</li><li>Validation và test.</li><li>Chỉ file nhãn.</li></ol>
+            <details><summary>Đáp án và giải thích</summary><div class="answer"><strong>A.</strong> Chỉ train được tăng cường; phép biến đổi hình học phải cập nhật bbox tương ứng. <a href="Code/training/prepare_data.py">prepare_data.py</a> có cấu hình augmentation riêng và chỉ gắn vào train.</div></details>
+          </article>
+
+          <article class="question" id="q12">
+            <p><strong>Câu 12.</strong> IoU đo đại lượng nào?</p>
+            <ol class="options" type="A"><li>Tỷ lệ lớp đúng toàn dataset.</li><li>Độ chồng lấp giữa hộp dự đoán và hộp thật.</li><li>Tốc độ inference.</li><li>Tỷ lệ ảnh train bị lặp.</li></ol>
+            <details><summary>Đáp án và giải thích</summary><div class="answer"><strong>B.</strong> IoU bằng diện tích giao chia diện tích hợp của hai hộp. Mã so khớp hộp minh họa ở <a href="select_demo_images.py">select_demo_images.py</a>.</div></details>
+          </article>
+
+          <article class="question" id="q13">
+            <p><strong>Câu 13.</strong> Precision cao thường có nghĩa gì?</p>
+            <ol class="options" type="A"><li>Trong các dự đoán dương tính, tỷ lệ dự đoán đúng cao.</li><li>Không bỏ sót đối tượng nào.</li><li>Hộp luôn ôm sát.</li><li>Mô hình chạy nhanh.</li></ol>
+            <details><summary>Đáp án và giải thích</summary><div class="answer"><strong>A.</strong> Precision = TP/(TP+FP). Precision thấp thường đồng nghĩa có nhiều dự đoán sai/false positive; không nói trực tiếp về số đối tượng bỏ sót.</div></details>
+          </article>
+
+          <article class="question" id="q14">
+            <p><strong>Câu 14.</strong> Recall cao thường có nghĩa gì?</p>
+            <ol class="options" type="A"><li>Ít false positive.</li><li>Tìm được tỷ lệ cao trong số đối tượng thật.</li><li>Mọi lớp có số ảnh bằng nhau.</li><li>mAP@0.5:0.95 luôn cao.</li></ol>
+            <details><summary>Đáp án và giải thích</summary><div class="answer"><strong>B.</strong> Recall = TP/(TP+FN); Recall thấp nghĩa là bỏ sót nhiều ground-truth object.</div></details>
+          </article>
+
+          <article class="question" id="q15">
+            <p><strong>Câu 15.</strong> mAP@0.5 gần nhất biểu diễn điều gì?</p>
+            <ol class="options" type="A"><li>AP trung bình các lớp với tiêu chí IoU 0.5.</li><li>Accuracy của 50% số ảnh.</li><li>Recall tại confidence 0.5.</li><li>False positive dưới 0.5%.</li></ol>
+            <details><summary>Đáp án và giải thích</summary><div class="answer"><strong>A.</strong> AP đo diện tích đường Precision–Recall, mAP lấy trung bình qua lớp. 0.5 nói về IoU threshold, không phải phần trăm ảnh đúng hay confidence.</div></details>
+          </article>
+
+          <article class="question" id="q16">
+            <p><strong>Câu 16.</strong> mAP@0.5:0.95 khác mAP@0.5 thế nào?</p>
+            <ol class="options" type="A"><li>Trung bình qua nhiều ngưỡng IoU 0.50–0.95, khắt khe hơn về định vị.</li><li>Chỉ đo tốc độ.</li><li>Chỉ tính lớp phổ biến nhất.</li><li>Không dùng bbox.</li></ol>
+            <details><summary>Đáp án và giải thích</summary><div class="answer"><strong>A.</strong> Nhiều ngưỡng IoU khó hơn yêu cầu hộp định vị chính xác hơn; do đó mAP@0.5:0.95 thường thấp hơn mAP@0.5.</div></details>
+          </article>
+
+          <article class="question" id="q17">
+            <p><strong>Câu 17.</strong> <code>conf=0.40</code> trong ứng dụng có nghĩa gì?</p>
+            <ol class="options" type="A"><li>Ngưỡng lọc confidence, không phải mAP.</li><li>Ngưỡng IoU để so hộp.</li><li>40 epoch.</li><li>40% validation.</li></ol>
+            <details><summary>Đáp án và giải thích</summary><div class="answer"><strong>A.</strong> Service truyền confidence vào <code>model.predict</code> ở <a href="Code/services/yolo_service.py">yolo_service.py</a>. Chọn ngưỡng trên validation, cố định trước test. NMS IoU là tham số khác.</div></details>
+          </article>
+
+          <article class="question" id="q18">
+            <p><strong>Câu 18.</strong> Train loss giảm nhưng val loss tăng kéo dài gợi ý điều gì?</p>
+            <ol class="options" type="A"><li>Underfitting chắc chắn.</li><li>Overfitting hoặc tổng quát hóa kém.</li><li>Test quá lớn.</li><li>Confidence thấp.</li></ol>
+            <details><summary>Đáp án và giải thích</summary><div class="answer"><strong>B.</strong> Đây là tín hiệu cần kiểm tra quá khớp. Hãy xem cùng lúc train/validation loss, metric, dữ liệu và từng lớp; không kết luận từ riêng một điểm.</div></details>
+          </article>
+
+          <article class="question" id="q19">
+            <p><strong>Câu 19.</strong> Số bbox trên ảnh có đủ để kết luận mật độ sâu ngoài đồng không?</p>
+            <ol class="options" type="A"><li>Có, số hộp trong ảnh luôn là mật độ ruộng.</li><li>Không; đó là số phát hiện trong ảnh mẫu, chưa phải mật độ toàn ruộng.</li><li>Có nếu mAP trên 0.5.</li><li>Có nếu chạy GPU.</li></ol>
+            <details><summary>Đáp án và giải thích</summary><div class="answer"><strong>B.</strong> Cần quy trình lấy mẫu, diện tích/điều kiện chụp và hiệu chuẩn thực địa mới suy luận được mật độ ruộng. Hệ thống chỉ có thể đưa ra chỉ số hỗ trợ dựa trên ảnh và diện tích nhập.</div></details>
+          </article>
+
+          <article class="question" id="q20">
+            <p><strong>Câu 20.</strong> Chọn ảnh test có confidence cao để làm demo có rủi ro gì?</p>
+            <ol class="options" type="A"><li>Không ảnh hưởng; ảnh đại diện toàn test.</li><li>Có thể tạo minh họa thiên lệch; nên dùng tập demo riêng hoặc ghi rõ ảnh chỉ minh họa.</li><li>Làm thay đổi trọng số.</li><li>Tự động tăng mAP.</li></ol>
+            <details><summary>Đáp án và giải thích</summary><div class="answer"><strong>B.</strong> Ảnh minh họa không thay thế metric trên toàn test. Script <a href="select_demo_images.py">select_demo_images.py</a> xét ảnh test/validation và chọn ứng viên theo độ khớp/confidence; nên minh bạch cách chọn và trình bày cả lỗi điển hình.</div></details>
+          </article>
+        </section>
+
+        <section class="card" id="bao-ve">
+          <h2>12. Bài nói mẫu và checklist trước hội đồng</h2>
+          <h3>Bài nói mẫu khoảng 45–60 giây</h3>
+          <div class="note">
+            “Đề tài của em xây dựng web app hỗ trợ nhận diện sâu hại lúa và hỗ trợ ra
+            quyết định. Ở phần thị giác máy tính, em dùng YOLO11s theo hướng transfer
+            learning để phát hiện 5 lớp sâu hại, đầu ra gồm nhãn lớp, độ tin cậy và
+            bounding box. Mô hình được huấn luyện trên train; validation dùng theo
+            dõi và chọn checkpoint tốt nhất/early stopping; test được giữ riêng để
+            đánh giá cuối. Dữ liệu train hiện có cả nhãn thật và pseudo-label, vì vậy
+            em báo cáo riêng hạn chế về nhiễu nhãn và số lượng ảnh test. Phần DSS dùng
+            tập phủ, xử lý ràng buộc xung đột, AHP để xếp hạng theo hiệu quả, chi phí,
+            thời gian và an toàn; Gower dùng tìm ca tương tự. Chatbot truy xuất dữ liệu
+            tri thức rồi dùng Gemini tạo phản hồi. Kết quả hiện tại khả quan ở mức
+            thử nghiệm, nhưng test còn nhỏ và lớp Sâu cuốn lá lớn còn yếu; hướng tiếp
+            theo là tăng ảnh thực địa có nhãn thật, cải thiện đánh giá và kiểm soát
+            nguồn tri thức/độ tin cậy của khuyến nghị.”
+          </div>
+          <h3>Checklist cần chuẩn bị</h3>
+          <ul>
+            <li>Biết chính xác 5 class ID, tên khoa học/tên hiển thị và ánh xạ giữa dataset–model–database.</li>
+            <li>Giải thích được train, validation, test; không dùng test để tune.</li>
+            <li>Nêu số lượng ảnh và bbox mỗi split, số nhãn thật/pseudo, cách tạo và lọc pseudo-label.</li>
+            <li>Giải thích pretrained, YOLO detection, bbox, confidence, IoU, Precision, Recall, mAP.</li>
+            <li>Biết checkpoint nào được dùng để đánh giá và file nào được web nạp.</li>
+            <li>Trình bày kết quả từng lớp; chủ động nêu lớp yếu và test nhỏ.</li>
+            <li>Giải thích AHP: 4 tiêu chí, ma trận 4×4, CR ≤ 0.1; giải thích Gower/KNN.</li>
+            <li>Nói rõ giới hạn RAG: hiện có thể dựa thêm vào kiến thức nền Gemini khi thiếu context.</li>
+            <li>Chuẩn bị ảnh lỗi, ảnh đúng, confusion matrix, PR/F1 curve và câu trả lời về hạn chế.</li>
+            <li>Chạy lại app, kiểm tra checkpoint, biến môi trường và database trước buổi bảo vệ.</li>
+          </ul>
+        </section>
+
+        <section class="card" id="cai-thien">
+          <h2>13. Ưu tiên cải thiện để bảo vệ thuyết phục hơn</h2>
+          <ol>
+            <li><strong>Khóa test:</strong> chọn model/threshold trên validation, đóng băng cấu hình, sau đó chạy test cuối; lưu lệnh, timestamp, hash model và manifest dữ liệu.</li>
+            <li><strong>Tăng đánh giá thực:</strong> thu thập thêm ảnh có nhãn bbox thật cho validation/test; chia theo nguồn chụp/ruộng/thời điểm để tránh leakage.</li>
+            <li><strong>Audit pseudo-label:</strong> báo cáo số ảnh/box pseudo theo lớp, ngưỡng lọc, tỷ lệ được kiểm tra thủ công và ví dụ lỗi.</li>
+            <li><strong>Đồng bộ báo cáo–script:</strong> làm rõ đánh giá mAP mặc định với confusion matrix ở conf 0.40; ghi chính xác lệnh tạo từng kết quả.</li>
+            <li><strong>Tách demo:</strong> có bộ ảnh demo riêng hoặc công khai rằng ảnh minh họa được chọn; không dùng ảnh demo để tuyên bố hiệu năng.</li>
+            <li><strong>Thống nhất pipeline:</strong> ghi rõ script tạo dataset cuối; chú thích hoặc tách rõ script cũ 9 lớp/70–20–10 khỏi pipeline 5 lớp hiện tại.</li>
+            <li><strong>RAG đáng tin hơn:</strong> trả lời có căn cứ/trích nguồn, giới hạn kiến thức ngoài context và kiểm tra phản hồi bằng bộ câu hỏi chuyên môn.</li>
+            <li><strong>Đặt đúng phạm vi DSS:</strong> khuyến nghị chỉ hỗ trợ quyết định; nêu điều kiện dữ liệu, chuyên gia kiểm tra và tuân thủ nhãn/quy định địa phương.</li>
+          </ol>
+          <p>
+            Không cần tuyên bố “đạt 10/10” hay mô hình hoàn hảo. Một bảo vệ tốt là
+            trình bày được bằng chứng, hiểu đúng giới hạn và có kế hoạch cải tiến cụ thể.
+          </p>
+        </section>
+
+        <section class="card" id="tu-dien">
+          <h2>14. Từ điển nhanh</h2>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Thuật ngữ</th><th>Diễn giải ngắn</th></tr></thead>
+              <tbody>
+                <tr><td>Epoch</td><td>Một lượt mô hình đi qua toàn bộ dữ liệu train.</td></tr>
+                <tr><td>Batch</td><td>Một nhóm mẫu được xử lý trước khi cập nhật gradient.</td></tr>
+                <tr><td>Transfer learning</td><td>Khởi tạo từ trọng số đã học trước rồi fine-tune cho nhiệm vụ mới.</td></tr>
+                <tr><td>Early stopping</td><td>Dừng train khi tiêu chí theo dõi không cải thiện đủ lâu.</td></tr>
+                <tr><td>Checkpoint</td><td>Bản trọng số được lưu tại một thời điểm/epoch.</td></tr>
+                <tr><td>TP / FP / FN</td><td>Dự đoán đúng / dự đoán dương sai / đối tượng thật bị bỏ sót.</td></tr>
+                <tr><td>Confidence</td><td>Điểm tin cậy của dự đoán; không đồng nghĩa xác suất đã hiệu chuẩn.</td></tr>
+                <tr><td>NMS</td><td>Non-Maximum Suppression: giảm các hộp dự đoán trùng lặp.</td></tr>
+                <tr><td>AHP</td><td>Phương pháp phân tích thứ bậc để lấy trọng số tiêu chí từ so sánh cặp.</td></tr>
+                <tr><td>CR</td><td>Consistency Ratio; dự án yêu cầu ma trận AHP có CR không quá 0.1.</td></tr>
+                <tr><td>Gower</td><td>Khoảng cách/tương đồng cho dữ liệu có cả thuộc tính số và phân loại.</td></tr>
+                <tr><td>RAG</td><td>Retrieval-Augmented Generation: truy xuất dữ liệu liên quan rồi đưa vào context cho LLM.</td></tr>
+                <tr><td>SSE</td><td>Server-Sent Events; server gửi phản hồi streaming tới client.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="card" id="nguon">
+          <h2>15. Các tệp nên mở khi ôn tập</h2>
+          <ul>
+            <li><a href="Code/training/train_yolo.py">Code/training/train_yolo.py</a> — train, checkpoint, đánh giá test.</li>
+            <li><a href="Code/training/rice_pests.yaml">Code/training/rice_pests.yaml</a> — đường dẫn split và class ID.</li>
+            <li><a href="Code/services/yolo_service.py">Code/services/yolo_service.py</a> — inference, conf, ánh xạ lớp, kết quả.</li>
+            <li><a href="Code/training/prepare_data.py">Code/training/prepare_data.py</a> — kiểm tra nhãn/augmentation; lưu ý cấu hình 9 lớp.</li>
+            <li><a href="auto_label_dummy.py">auto_label_dummy.py</a> — lọc pseudo-label và ghép vào train.</li>
+            <li><a href="clean_boxes.py">clean_boxes.py</a> — tách pool nhãn thật/nhãn giả và tạo các split.</li>
+            <li><a href="Code/services/dss_service.py">Code/services/dss_service.py</a> — thuật toán DSS/AHP/Gower.</li>
+            <li><a href="Code/services/chat_service.py">Code/services/chat_service.py</a> — truy xuất context và prompt chatbot.</li>
+            <li><a href="Code/routers/analyze.py">Code/routers/analyze.py</a> — endpoint YOLO, AHP, KNN, DSS.</li>
+            <li><a href="Code/main.py">Code/main.py</a> — ứng dụng FastAPI và router.</li>
+            <li><a href="1150080164_Nguyễn Quốc Yên_11ĐH_CNPM2_ĐATN_HoanThienChuanNop.docx">Báo cáo luận văn</a> — phương pháp và số liệu đã viết trong luận văn.</li>
+          </ul>
+          <p class="small">
+            Nội dung này được tổng hợp từ code, dữ liệu và báo cáo có trong workspace
+            tại thời điểm tạo tài liệu. Nếu thay dataset, checkpoint, tham số hoặc
+            số liệu trong luận văn, hãy cập nhật lại các con số và kết luận tương ứng.
+          </p>
+        </section>
+      </main>
+
+      <aside class="no-print">
+        <h2>Mục lục</h2>
+        <ol>
+          <li><a href="#danh-gia">Cách hiểu & điểm cần sửa</a></li>
+          <li><a href="#de-tai">Tổng quan đề tài</a></li>
+          <li><a href="#yolo">YOLO & dữ liệu</a></li>
+          <li><a href="#train-code">Code train/test</a></li>
+          <li><a href="#metrics">Chỉ số đánh giá</a></li>
+          <li><a href="#ket-qua">Kết quả</a></li>
+          <li><a href="#deployment">Triển khai web</a></li>
+          <li><a href="#dss">DSS / AHP / Gower</a></li>
+          <li><a href="#rag">Chatbot RAG</a></li>
+          <li><a href="#cau-hoi-hoi-dong">Hỏi đáp hội đồng</a></li>
+          <li><a href="#trac-nghiem">20 câu trắc nghiệm</a></li>
+          <li><a href="#bao-ve">Bài nói & checklist</a></li>
+          <li><a href="#cai-thien">Hướng cải thiện</a></li>
+          <li><a href="#tu-dien">Từ điển nhanh</a></li>
+          <li><a href="#nguon">Tệp nguồn</a></li>
+        </ol>
+      </aside>
+    </div>
+    <footer class="footer">
+      Cẩm nang ôn tập RICE PEST AI · Nội dung cần được đối chiếu lại với phiên bản model/dataset cuối cùng trước ngày bảo vệ.
+    </footer>
+  </div>
+</body>
+</html>

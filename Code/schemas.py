@@ -92,3 +92,24 @@ class AnalyzeEnvironmentSchema(BaseModel):
     # Vùng miền là đặc trưng thứ năm của vector KNN.
     vung_mien: str | None = Field(default=None, max_length=80)
     quy_mo_dien_tich: str | None = Field(default=None, max_length=100)
+
+
+class DetectionImageSize(BaseModel):
+    image_width: int = Field(gt=0)
+    image_height: int = Field(gt=0)
+
+
+class DetectionMetadata(BaseModel):
+    class_id: int = Field(ge=0, le=4)
+    bbox: list[float] = Field(min_length=4, max_length=4)
+    confidence: float = Field(ge=0, le=1)
+    image_index: int = Field(default=0, ge=0, le=9)
+
+
+class FinalizeSessionMetadata(BaseModel):
+    detections: list[DetectionMetadata]
+    image_sizes: list[DetectionImageSize] = Field(min_length=1, max_length=10)
+    danh_sach_ma_sau_hai: list[int] = Field(min_length=1, max_length=5)
+    nhiet_do: Decimal | None = None
+    do_am: Decimal | None = Field(default=None, ge=0, le=100)
+    quy_mo_dien_tich: str | None = Field(default=None, max_length=100)

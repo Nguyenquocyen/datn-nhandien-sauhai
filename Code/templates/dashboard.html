@@ -3,35 +3,90 @@
 {% block title %}Phân tích AI - RICE PEST AI{% endblock %}
 
 {% block content %}
-<div class="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
-    <section class="min-w-0 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8">
+<div class="dashboard-grid min-w-0">
+    <section id="main-scan-panel" class="dashboard-left-top min-w-0 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8">
         <div class="mb-6">
             <p class="text-sm font-semibold uppercase tracking-wider text-primary">Khu vực phân tích</p>
             <h1 class="mt-2 text-2xl font-bold sm:text-3xl">Nhận diện sâu hại trên cây lúa</h1>
-            <p class="mt-2 text-sm text-slate-500">Tải ảnh rõ nét để hệ thống phân tích bằng YOLO và DSS.</p>
+            <p class="mt-2 text-sm text-slate-500">Tải ảnh rõ nét để hệ thống phân tích bằng YOLO11s và DSS.</p>
         </div>
         <div id="upload-panel">
-            <div id="drop-zone" class="flex min-h-[330px] cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-emerald-200 bg-emerald-50/40 p-6 text-center transition hover:border-primary hover:bg-emerald-50">
-                <div class="mb-4 grid h-16 w-16 place-items-center rounded-2xl bg-white text-3xl shadow-sm">☁</div>
-                <h2 class="text-lg font-bold">Kéo thả ảnh hoặc bấm để tải lên</h2>
-                <p class="mt-2 max-w-md text-sm text-slate-500">Hỗ trợ JPG, PNG, WEBP. Ảnh nên đủ sáng và thấy rõ đối tượng.</p>
-                <input id="file-input" class="hidden" type="file" accept="image/jpeg,image/png,image/webp">
-                <p id="selected-file" class="mt-4 hidden text-sm font-semibold text-primary"></p>
+            <div id="drop-zone" class="flex min-h-[260px] cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-emerald-200 bg-emerald-50/40 p-6 text-center transition hover:border-primary hover:bg-emerald-50">
+                <div class="mb-3 grid h-14 w-14 place-items-center rounded-2xl bg-white text-3xl shadow-sm">🌾</div>
+                <h2 class="text-lg font-bold">Quét đa ảnh đồng ruộng (tối đa 10 ảnh/phiên)</h2>
+                <p class="mt-1.5 max-w-md text-sm text-slate-500">Hỗ trợ JPG, PNG, WEBP. Tự động chuẩn hóa ảnh &amp; nhận diện từng tấm ngay khi chọn.</p>
+                <div class="mt-4 flex flex-wrap items-center justify-center gap-3" onclick="event.stopPropagation()">
+                    <button id="select-files-button" type="button" class="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-primary-dark">
+                        <span class="material-symbols-outlined text-base">photo_library</span>
+                        <span>Chọn ảnh từ máy</span>
+                    </button>
+                    <button id="camera-capture-button" type="button" class="inline-flex items-center gap-2 rounded-xl border border-emerald-600 bg-white px-4 py-2.5 text-sm font-bold text-primary shadow-sm transition hover:bg-emerald-50">
+                        <span class="material-symbols-outlined text-base">photo_camera</span>
+                        <span>Chụp ảnh thực địa</span>
+                    </button>
+                </div>
+                <input id="file-input" class="hidden" type="file" accept="image/*" multiple>
+                <input id="camera-input" class="hidden" type="file" accept="image/*" capture="environment">
+                <p id="selected-file" class="mt-3 hidden text-sm font-semibold text-primary"></p>
             </div>
-            <button id="analyze-button" type="button" disabled class="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3.5 font-bold text-white shadow-sm transition hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-50">
+            <p class="mt-3 rounded-xl border border-amber-200 bg-amber-50/80 px-4 py-2.5 text-xs font-medium text-amber-900">
+                💡 <em>Mẹo: Chụp cận cảnh sâu hại cách 15–20 cm, rõ nét, đủ sáng để AI khoanh khung chính xác.</em>
+            </p>
+            <p id="analyze-status" class="mt-3 hidden text-center text-sm font-medium text-slate-600"></p>
+
+            <div id="batch-queue-section" class="mt-5 hidden space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-2">
+                        <h3 class="text-base font-bold text-slate-900">Hàng đợi ảnh phiên quét</h3>
+                        <span id="batch-count-badge" class="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-bold text-emerald-800">0 / 10 ảnh</span>
+                    </div>
+                    <button id="clear-batch-button" type="button" class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50">Xóa tất cả</button>
+                </div>
+                <div id="batch-queue-grid" class="grid gap-4 sm:grid-cols-2"></div>
+            </div>
+
+            <div id="batch-summary-panel" class="mt-6 hidden rounded-2xl border border-emerald-200 bg-emerald-50/50 p-5">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <p class="text-xs font-bold uppercase tracking-wider text-primary">Tổng hợp phiên quét trước khi chốt</p>
+                        <h3 class="mt-1 text-base font-bold text-slate-900">Tập loài sâu hại phát hiện (P)</h3>
+                        <p class="mt-0.5 text-xs text-slate-500">Bỏ tick nếu bác thấy loài nào AI nhận diện chưa chuẩn trước khi chốt phiên.</p>
+                    </div>
+                </div>
+                <div id="batch-species-checklist" class="mt-4 grid gap-2.5 sm:grid-cols-2"></div>
+                <p id="finalize-warning" class="mt-3 hidden rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs font-semibold text-amber-800">
+                    ⚠️ Vui lòng chọn ít nhất 1 loài sâu hại để tiếp tục.
+                </p>
+                <p id="guest-finalize-hint" class="mt-3 hidden rounded-xl border border-sky-200 bg-sky-50 px-3.5 py-2 text-xs text-sky-800">
+                    ℹ️ Bạn đang dùng chế độ Khách: hệ thống vẫn tính đầy đủ DSS đa loài nhưng không lưu ảnh lên máy chủ. Hãy đăng nhập Google ở góc phải nếu muốn lưu nhật ký quét.
+                </p>
+                <button id="finalize-session-button" type="button" disabled class="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3.5 font-bold text-white shadow-sm transition hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-50">
+                    <span>✦</span><span>Chốt phiên quét</span>
+                </button>
+            </div>
+            <button id="analyze-button" type="button" disabled class="mt-5 hidden w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3.5 font-bold text-white shadow-sm transition hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-50">
                 <span>✦</span><span>Phân tích chẩn đoán AI</span>
             </button>
-            <p id="analyze-status" class="mt-3 hidden text-center text-sm text-slate-500"></p>
         </div>
         <section id="result-panel" class="hidden">
-            <div class="mb-5 flex items-center justify-between">
-                <div><p class="text-sm font-semibold text-primary">Kết quả AI</p><h2 class="text-xl font-bold">Báo cáo nhận diện</h2></div>
-                <button id="reset-button" type="button" class="rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50">Ảnh mới</button>
+            <div class="mb-5 flex flex-wrap items-center justify-between gap-2">
+                <div><p class="text-sm font-semibold text-primary">Kết quả AI đã chốt</p><h2 class="text-xl font-bold">Báo cáo tổng hợp phiên quét</h2></div>
+                <div class="flex items-center gap-2">
+                    <button id="back-to-batch-button" type="button" class="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-bold text-primary hover:bg-emerald-100">± Thêm/Sửa ảnh</button>
+                    <button id="reset-button" type="button" class="rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50">Phiên mới</button>
+                </div>
             </div>
-            <img id="result-image" alt="Ảnh kết quả có bounding box" class="mb-5 max-h-[420px] w-full min-w-0 rounded-xl bg-slate-100 object-contain">
+            <div id="guest-save-banner" class="mb-4 hidden rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-xs text-sky-900">
+                ℹ️ <strong>Chế độ Khách:</strong> Phiên quét này không lưu vào cơ sở dữ liệu. Bác có thể đăng nhập Google ở góc phải để lưu lại lịch sử các lần quét sau.
+            </div>
+            <img id="result-image" alt="Ảnh kết quả có bounding box" class="mb-3 max-h-[420px] w-full min-w-0 rounded-xl bg-slate-100 object-contain">
+            <div id="finalized-gallery" class="mb-4 hidden flex-wrap gap-2"></div>
+            <p class="mb-5 rounded-xl border border-amber-200/80 bg-amber-50/80 px-3.5 py-2 text-xs italic leading-5 text-amber-900">
+                ⚠️ <strong>Lưu ý tham khảo:</strong> Kết quả nhận diện được tạo bởi mô hình trí tuệ nhân tạo (YOLOv11) nên có thể phát sinh sai sót. Vui lòng đối chiếu thực tế đồng ruộng hoặc tham khảo ý kiến chuyên gia nông nghiệp trước khi áp dụng biện pháp xử lý.
+            </p>
             <div class="grid gap-3 sm:grid-cols-2">
-                <div class="rounded-xl bg-emerald-50 p-4"><p class="text-xs text-slate-500">Tên sâu hại</p><p id="pest-name" class="mt-1 font-bold text-primary">-</p></div>
-                <div class="rounded-xl bg-amber-50 p-4"><p class="text-xs text-slate-500">Độ tin cậy</p><p id="confidence" class="mt-1 font-bold text-amber-700">-</p></div>
+                <div class="rounded-xl bg-emerald-50 p-4"><p class="text-xs text-slate-500">Các loài sâu hại xác nhận (Tập P)</p><p id="pest-name" class="mt-1 font-bold text-primary">-</p><div id="finalized-species-badges" class="mt-2 flex flex-wrap gap-1.5"></div></div>
+                <div class="rounded-xl bg-amber-50 p-4"><p class="text-xs text-slate-500">Tổng cá thể &amp; Độ tin cậy cao nhất</p><p id="confidence" class="mt-1 font-bold text-amber-700">-</p></div>
             </div>
             <button id="dss-button" type="button" class="mt-5 inline-flex w-full items-center justify-center rounded-xl bg-primary px-5 py-3.5 text-sm font-bold text-white shadow-sm transition hover:bg-primary-dark">🔍 Tư vấn giải pháp chi tiết theo nhu cầu (DSS)</button>
             <p id="dss-status" class="mt-3 hidden text-center text-sm text-slate-500"></p>
@@ -40,124 +95,204 @@
                 <div class="rounded-xl border border-slate-200 p-4"><h4 class="font-bold">Xếp hạng giải pháp AHP</h4><div id="ahp-list" class="mt-3 space-y-2"></div></div>
                 <div class="rounded-xl border border-slate-200 p-4"><h4 class="font-bold">Ca lịch sử tương đồng KNN</h4><div id="knn-list" class="mt-3 space-y-2"></div></div>
             </section>
-            <section id="pairwise-ahp-panel" class="mt-8 hidden border-t border-slate-200 pt-8">
-                <h2 class="mb-2 text-xl font-bold">Hỗ trợ ra quyết định dập dịch (DSS)</h2>
-                <section class="mb-5 rounded-xl border border-sky-200 bg-sky-50 p-4">
-                    <div class="flex items-start justify-between gap-3">
-                        <div>
-                            <p class="font-bold text-sky-900">📍 Bối cảnh canh tác hiện tại</p>
-                            <p id="weather-summary" class="mt-1 text-sm leading-6 text-sky-800">Đang lấy thông tin thời tiết...</p>
-                        </div>
-                        <button id="weather-edit-button" type="button" class="shrink-0 rounded-lg border border-sky-300 bg-white px-3 py-2 text-xs font-bold text-sky-800">Chỉnh sửa</button>
-                    </div>
-                    <div id="weather-edit-fields" class="mt-4 hidden grid gap-3 sm:grid-cols-2">
-                        <label class="text-sm font-semibold text-slate-700">Nhiệt độ (°C)<input id="knn-temperature" type="number" step="0.1" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-normal"></label>
-                        <label class="text-sm font-semibold text-slate-700">Độ ẩm (%)<input id="knn-humidity" type="number" min="0" max="100" step="0.1" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-normal"></label>
-                        <label class="text-sm font-semibold text-slate-700 sm:col-span-2">Mùa vụ
-                            <select id="knn-season" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-normal">
-                                <option value="dong_xuan">Đông Xuân</option><option value="he_thu">Hè Thu</option><option value="thu_dong">Thu Đông</option>
-                            </select>
-                        </label>
-                    </div>
-                </section>
-                <div class="mb-5 grid gap-4 sm:grid-cols-2">
-                    <fieldset>
-                        <legend class="mb-2 text-sm font-bold text-slate-700">Giai đoạn lúa</legend>
-                        <div class="grid grid-cols-2 gap-2">
-                            <label class="cursor-pointer rounded-lg border border-slate-200 bg-white p-2 text-center text-sm has-[:checked]:border-emerald-500 has-[:checked]:bg-emerald-50"><input class="sr-only" type="radio" name="knn-stage" value="ma">🌱 Mạ</label>
-                            <label class="cursor-pointer rounded-lg border border-slate-200 bg-white p-2 text-center text-sm has-[:checked]:border-emerald-500 has-[:checked]:bg-emerald-50"><input class="sr-only" type="radio" name="knn-stage" value="de_nhanh" checked>🌾 Đẻ nhánh</label>
-                            <label class="cursor-pointer rounded-lg border border-slate-200 bg-white p-2 text-center text-sm has-[:checked]:border-emerald-500 has-[:checked]:bg-emerald-50"><input class="sr-only" type="radio" name="knn-stage" value="lam_dong">🌿 Làm đòng</label>
-                            <label class="cursor-pointer rounded-lg border border-slate-200 bg-white p-2 text-center text-sm has-[:checked]:border-emerald-500 has-[:checked]:bg-emerald-50"><input class="sr-only" type="radio" name="knn-stage" value="tro_bong">🌾 Trổ bông</label>
-                            <label class="col-span-2 cursor-pointer rounded-lg border border-slate-200 bg-white p-2 text-center text-sm has-[:checked]:border-emerald-500 has-[:checked]:bg-emerald-50"><input class="sr-only" type="radio" name="knn-stage" value="chin">🌾 Chín</label>
-                        </div>
-                    </fieldset>
-                    <fieldset>
-                        <legend class="mb-2 text-sm font-bold text-slate-700">Mật độ sâu</legend>
-                        <div class="space-y-2">
-                            <label class="block cursor-pointer rounded-lg border border-slate-200 bg-white p-3 text-sm has-[:checked]:border-emerald-500 has-[:checked]:bg-emerald-50"><input class="mr-2" type="radio" name="knn-density" value="1" checked>Thấp (rải rác)</label>
-                            <label class="block cursor-pointer rounded-lg border border-slate-200 bg-white p-3 text-sm has-[:checked]:border-emerald-500 has-[:checked]:bg-emerald-50"><input class="mr-2" type="radio" name="knn-density" value="2">Trung bình</label>
-                            <label class="block cursor-pointer rounded-lg border border-slate-200 bg-white p-3 text-sm has-[:checked]:border-emerald-500 has-[:checked]:bg-emerald-50"><input class="mr-2" type="radio" name="knn-density" value="3">Cao (dày đặc)</label>
-                        </div>
-                    </fieldset>
-                </div>
-                <div class="mb-5 rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-900">
-                    <p class="font-semibold">💡 Hướng dẫn:</p>
-                    <p class="mt-1">Bác ưu tiên yếu tố nào hơn thì kéo chấm tròn về phía bên đó. Kéo càng sát lề thì càng ưu tiên mạnh. Nếu thấy 2 yếu tố quan trọng ngang nhau, bác cứ để chấm tròn ở chính giữa nhé.</p>
-                    <p class="mt-1">Hệ thống tự đổi mức kéo thành chuẩn AHP từ <strong>1/9 đến 9</strong>. Nếu đánh giá mâu thuẫn, thông báo bên dưới sẽ chỉ rõ nhóm thanh cần kiểm tra và thanh nên chỉnh trước.</p>
-                </div>
-                <form id="pairwise-ahp-form" class="space-y-5">
-                    <div id="ahp-pair-0" class="rounded-xl border border-slate-200 p-4 transition-colors">
-                        <div class="flex items-center justify-between gap-3 text-sm font-semibold text-slate-700">
-                            <span>Mật độ</span><output id="ahp-value-0">Ngang nhau</output><span>Chi phí</span>
-                        </div>
-                        <input id="ahp-slider-0" class="mt-3 w-full accent-emerald-600" type="range" min="-8" max="8" step="1" value="0" aria-label="So sánh Mật độ và Chi phí">
-                        <div class="mt-2 flex justify-between text-xs text-slate-400"><span>Hơi ưu tiên trái</span><span>Ngang nhau</span><span>Hơi ưu tiên phải</span></div>
-                    </div>
-                    <div id="ahp-pair-1" class="rounded-xl border border-slate-200 p-4 transition-colors">
-                        <div class="flex items-center justify-between gap-3 text-sm font-semibold text-slate-700">
-                            <span>Mật độ</span><output id="ahp-value-1">Ngang nhau</output><span>Thời gian</span>
-                        </div>
-                        <input id="ahp-slider-1" class="mt-3 w-full accent-emerald-600" type="range" min="-8" max="8" step="1" value="0" aria-label="So sánh Mật độ và Thời gian">
-                        <div class="mt-2 flex justify-between text-xs text-slate-400"><span>Hơi ưu tiên trái</span><span>Ngang nhau</span><span>Hơi ưu tiên phải</span></div>
-                    </div>
-                    <div id="ahp-pair-2" class="rounded-xl border border-slate-200 p-4 transition-colors">
-                        <div class="flex items-center justify-between gap-3 text-sm font-semibold text-slate-700">
-                            <span>Mật độ</span><output id="ahp-value-2">Ngang nhau</output><span>An toàn</span>
-                        </div>
-                        <input id="ahp-slider-2" class="mt-3 w-full accent-emerald-600" type="range" min="-8" max="8" step="1" value="0" aria-label="So sánh Mật độ và An toàn">
-                        <div class="mt-2 flex justify-between text-xs text-slate-400"><span>Hơi ưu tiên trái</span><span>Ngang nhau</span><span>Hơi ưu tiên phải</span></div>
-                    </div>
-                    <div id="ahp-pair-3" class="rounded-xl border border-slate-200 p-4 transition-colors">
-                        <div class="flex items-center justify-between gap-3 text-sm font-semibold text-slate-700">
-                            <span>Chi phí</span><output id="ahp-value-3">Ngang nhau</output><span>Thời gian</span>
-                        </div>
-                        <input id="ahp-slider-3" class="mt-3 w-full accent-emerald-600" type="range" min="-8" max="8" step="1" value="0" aria-label="So sánh Chi phí và Thời gian">
-                        <div class="mt-2 flex justify-between text-xs text-slate-400"><span>Hơi ưu tiên trái</span><span>Ngang nhau</span><span>Hơi ưu tiên phải</span></div>
-                    </div>
-                    <div id="ahp-pair-4" class="rounded-xl border border-slate-200 p-4 transition-colors">
-                        <div class="flex items-center justify-between gap-3 text-sm font-semibold text-slate-700">
-                            <span>Chi phí</span><output id="ahp-value-4">Ngang nhau</output><span>An toàn</span>
-                        </div>
-                        <input id="ahp-slider-4" class="mt-3 w-full accent-emerald-600" type="range" min="-8" max="8" step="1" value="0" aria-label="So sánh Chi phí và An toàn">
-                        <div class="mt-2 flex justify-between text-xs text-slate-400"><span>Hơi ưu tiên trái</span><span>Ngang nhau</span><span>Hơi ưu tiên phải</span></div>
-                    </div>
-                    <div id="ahp-pair-5" class="rounded-xl border border-slate-200 p-4 transition-colors">
-                        <div class="flex items-center justify-between gap-3 text-sm font-semibold text-slate-700">
-                            <span>Thời gian</span><output id="ahp-value-5">Ngang nhau</output><span>An toàn</span>
-                        </div>
-                        <input id="ahp-slider-5" class="mt-3 w-full accent-emerald-600" type="range" min="-8" max="8" step="1" value="0" aria-label="So sánh Thời gian và An toàn">
-                        <div class="mt-2 flex justify-between text-xs text-slate-400"><span>Hơi ưu tiên trái</span><span>Ngang nhau</span><span>Hơi ưu tiên phải</span></div>
-                    </div>
-                    <button id="pairwise-ahp-submit" type="submit" class="w-full rounded-xl bg-primary px-5 py-3.5 font-bold text-white transition hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-50">Phân tích AHP</button>
-                    <p id="pairwise-ahp-status" class="hidden text-center text-sm"></p>
-                </form>
-                <div id="pairwise-ahp-error" class="mt-4 hidden rounded-xl border border-red-300 bg-red-50 p-4 text-sm text-red-800" role="alert"></div>
-                <div id="pairwise-ahp-results" class="mt-5 hidden rounded-xl border border-emerald-200 bg-emerald-50/50 p-4"></div>
-                <div id="knn-results" class="mt-5 hidden rounded-xl border border-sky-200 bg-sky-50/50 p-4"></div>
-            </section>
         </section>
     </section>
-    <section class="hidden min-w-0 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:block">
+
+    <aside id="right-sidebar-panel" class="dashboard-right-sticky min-w-0 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <div id="quick-guide">
             <h2 class="text-lg font-bold">Hướng dẫn nhanh</h2>
             <ol class="mt-4 space-y-4 text-sm text-slate-600">
-            <li><strong class="text-primary">01.</strong> Chọn ảnh hoặc kéo thả vào vùng tải lên.</li>
-            <li><strong class="text-primary">02.</strong> Bấm phân tích để chạy YOLO và DSS.</li>
-            <li><strong class="text-primary">03.</strong> Xem AHP, KNN và đặt câu hỏi với AI.</li>
+                <li><strong class="text-primary">01.</strong> Chọn tối đa 10 ảnh từ máy hoặc chụp trực tiếp ngoài ruộng.</li>
+                <li><strong class="text-primary">02.</strong> Kiểm tra tập loài sâu hại phát hiện (P) rồi bấm Chốt phiên quét.</li>
+                <li><strong class="text-primary">03.</strong> Đối chiếu giải pháp gốc từng loài (Tầng 1), kéo 6 thanh trượt AHP để xem Phễu lọc 4 bước, Top 3 phác đồ và 3 ca KNN.</li>
             </ol>
         </div>
-        <section id="basic-solutions-card" class="mt-6 hidden overflow-hidden rounded-2xl border border-emerald-200 bg-gradient-to-br from-emerald-50 to-white shadow-sm">
-            <div class="border-b border-emerald-100 bg-emerald-100/60 px-5 py-4">
-                <p class="text-xs font-bold uppercase tracking-wider text-emerald-700">Tra cứu nhanh</p>
-                <h3 class="mt-1 text-lg font-bold text-slate-900">Thông tin cơ bản về sâu hại</h3>
-                <p id="basic-pest-scientific" class="mt-1 text-sm italic text-slate-600"></p>
+        <details id="sidebar-mobile-details" class="group hidden">
+            <summary class="sidebar-mobile-summary cursor-pointer list-none rounded-xl border border-emerald-200 bg-emerald-50/80 p-3.5 text-sm font-bold text-emerald-900">
+                <div class="flex items-center justify-between gap-2">
+                    <span>📖 Xem thông tin sinh học &amp; giải pháp từng loài</span>
+                    <span class="text-xs font-semibold text-primary group-open:rotate-180">▼</span>
+                </div>
+                <p id="sidebar-mobile-species-summary" class="mt-1 text-xs font-normal text-slate-600">Chưa chốt loài sâu hại</p>
+            </summary>
+            <section id="basic-solutions-card" class="mt-3 hidden overflow-hidden rounded-2xl border border-emerald-200 bg-gradient-to-br from-emerald-50 to-white shadow-sm lg:mt-0">
+                <div class="border-b border-emerald-100 bg-emerald-100/60 px-5 py-4">
+                    <p class="text-xs font-bold uppercase tracking-wider text-emerald-700">Tra cứu nhanh · Tầng 1 (Trước gom gói)</p>
+                    <h3 class="mt-1 text-lg font-bold text-slate-900">Thông tin sinh học &amp; Giải pháp từng loài</h3>
+                    <p id="basic-pest-scientific" class="mt-1 text-xs italic text-slate-600"></p>
+                </div>
+                <div id="basic-pest-details" class="grid gap-4 p-4 text-sm leading-6 text-slate-700"></div>
+                <div class="border-t border-emerald-100 px-5 py-3.5">
+                    <h4 class="text-xs font-bold uppercase tracking-wider text-slate-600">Tập giải pháp sinh học đơn lẻ liên kết</h4>
+                    <div id="basic-solutions-list" class="mt-2.5 flex flex-wrap gap-1.5"></div>
+                </div>
+            </section>
+        </details>
+    </aside>
+
+    <section id="pairwise-ahp-panel" class="dashboard-left-bottom hidden min-w-0 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8">
+        <h2 class="mb-2 text-xl font-bold">Hỗ trợ ra quyết định dập dịch (DSS)</h2>
+        <section class="mb-5 rounded-xl border border-sky-200 bg-sky-50 p-4">
+            <div class="flex items-start justify-between gap-3">
+                <div>
+                    <p class="font-bold text-sky-900">📍 Bối cảnh canh tác hiện tại</p>
+                    <p id="weather-summary" class="mt-1 text-sm leading-6 text-sky-800">Chưa xác định vị trí (nhấn Chỉnh sửa để chọn)</p>
+                </div>
+                <button id="weather-edit-button" type="button" class="shrink-0 rounded-lg border border-sky-300 bg-white px-3 py-2 text-xs font-bold text-sky-800">Chỉnh sửa</button>
             </div>
-            <div id="basic-pest-details" class="grid gap-4 p-5 text-sm leading-6 text-slate-700"></div>
-            <div class="border-t border-emerald-100 px-5 py-4">
-                <h4 class="font-bold text-slate-800">Giải pháp IPM có thể áp dụng</h4>
-                <div id="basic-solutions-list" class="mt-3 flex flex-wrap gap-2"></div>
+            <div id="weather-edit-fields" class="mt-4 hidden grid gap-3 sm:grid-cols-2">
+                <label class="text-sm font-semibold text-slate-700">Nhiệt độ (°C)<input id="knn-temperature" type="number" step="0.1" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-normal"></label>
+                <label class="text-sm font-semibold text-slate-700">Độ ẩm (%)<input id="knn-humidity" type="number" min="0" max="100" step="0.1" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-normal"></label>
+                <label class="text-sm font-semibold text-slate-700 sm:col-span-2">Mùa vụ
+                    <select id="knn-season" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-normal">
+                        <option value="dong_xuan">Đông Xuân</option><option value="he_thu">Hè Thu</option><option value="thu_dong">Thu Đông</option>
+                    </select>
+                </label>
             </div>
         </section>
+        <div class="mb-5 grid gap-4 sm:grid-cols-2">
+            <fieldset>
+                <legend class="mb-2 text-sm font-bold text-slate-700">Giai đoạn lúa</legend>
+                <div class="grid grid-cols-2 gap-2">
+                    <label class="cursor-pointer rounded-lg border border-slate-200 bg-white p-2 text-center text-sm has-[:checked]:border-emerald-500 has-[:checked]:bg-emerald-50"><input class="sr-only" type="radio" name="knn-stage" value="ma">🌱 Mạ</label>
+                    <label class="cursor-pointer rounded-lg border border-slate-200 bg-white p-2 text-center text-sm has-[:checked]:border-emerald-500 has-[:checked]:bg-emerald-50"><input class="sr-only" type="radio" name="knn-stage" value="de_nhanh" checked>🌾 Đẻ nhánh</label>
+                    <label class="cursor-pointer rounded-lg border border-slate-200 bg-white p-2 text-center text-sm has-[:checked]:border-emerald-500 has-[:checked]:bg-emerald-50"><input class="sr-only" type="radio" name="knn-stage" value="lam_dong">🌿 Làm đòng</label>
+                    <label class="cursor-pointer rounded-lg border border-slate-200 bg-white p-2 text-center text-sm has-[:checked]:border-emerald-500 has-[:checked]:bg-emerald-50"><input class="sr-only" type="radio" name="knn-stage" value="tro_bong">🌾 Trổ bông</label>
+                    <label class="col-span-2 cursor-pointer rounded-lg border border-slate-200 bg-white p-2 text-center text-sm has-[:checked]:border-emerald-500 has-[:checked]:bg-emerald-50"><input class="sr-only" type="radio" name="knn-stage" value="chin">🌾 Chín</label>
+                </div>
+            </fieldset>
+            <fieldset>
+                <legend class="mb-2 text-sm font-bold text-slate-700">Mật độ sâu</legend>
+                <div class="space-y-2">
+                    <label class="block cursor-pointer rounded-lg border border-slate-200 bg-white p-3 text-sm has-[:checked]:border-emerald-500 has-[:checked]:bg-emerald-50"><input class="mr-2" type="radio" name="knn-density" value="1" checked>Thấp (rải rác)</label>
+                    <label class="block cursor-pointer rounded-lg border border-slate-200 bg-white p-3 text-sm has-[:checked]:border-emerald-500 has-[:checked]:bg-emerald-50"><input class="mr-2" type="radio" name="knn-density" value="2">Trung bình</label>
+                    <label class="block cursor-pointer rounded-lg border border-slate-200 bg-white p-3 text-sm has-[:checked]:border-emerald-500 has-[:checked]:bg-emerald-50"><input class="mr-2" type="radio" name="knn-density" value="3">Cao (dày đặc)</label>
+                </div>
+            </fieldset>
+        </div>
+        <div class="mb-3 rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-900">
+            <p class="font-semibold">💡 Hướng dẫn:</p>
+            <p class="mt-1">Bác ưu tiên yếu tố nào hơn thì kéo chấm tròn về phía bên đó. Kéo càng sát lề thì càng ưu tiên mạnh. Nếu thấy 2 yếu tố quan trọng ngang nhau, bác cứ để chấm tròn ở chính giữa nhé.</p>
+            <p class="mt-1">Hệ thống tự đổi mức kéo thành chuẩn AHP từ <strong>1/9 đến 9</strong>. Nếu đánh giá mâu thuẫn, thông báo bên dưới sẽ chỉ rõ nhóm thanh cần kiểm tra và thanh nên chỉnh trước.</p>
+        </div>
+        <details class="mb-5 rounded-xl border border-emerald-200 bg-emerald-50/60 px-4 py-3 text-sm text-slate-700">
+            <summary class="cursor-pointer font-bold text-emerald-900">Xem nhanh ý nghĩa 4 tiêu chí</summary>
+            <ul class="mt-2.5 space-y-2 text-xs leading-5 text-slate-700">
+                <li><strong class="text-emerald-900">🎯 Hiệu quả:</strong> Mức độ diệt trừ trung bình trên tất cả các loài sâu đang có trên ruộng (kéo về phía này nếu muốn dập sâu triệt để nhất).</li>
+                <li><strong class="text-emerald-900">💰 Chi phí:</strong> Tổng tiền chế phẩm và công phun trên 1 hecta (kéo về phía này nếu muốn tiết kiệm chi phí tối đa).</li>
+                <li><strong class="text-emerald-900">⏱️ Thời gian:</strong> Tốc độ phát huy tác dụng nhanh hay chậm, đã tính cả ngày chờ cách ly nếu phun nối tiếp (kéo về phía này nếu cần dập dịch gấp).</li>
+                <li><strong class="text-emerald-900">🌱 An toàn:</strong> Độ thân thiện với thiên địch, đất nước và người phun theo biện pháp nhạy cảm nhất trong gói (kéo về phía này nếu ưu tiên an toàn sinh thái tối đa).</li>
+            </ul>
+        </details>
+        <form id="pairwise-ahp-form" class="space-y-5">
+            <div id="ahp-pair-0" class="rounded-xl border border-slate-200 p-4 transition-colors">
+                <div class="flex items-center justify-between gap-3 text-sm font-semibold text-slate-700">
+                    <span class="ahp-tip-wrap tip-left">
+                        <span>Hiệu quả</span>
+                        <button type="button" class="ahp-tip-btn" data-ahp-tip aria-label="Giải thích tiêu chí Hiệu quả">ⓘ</button>
+                        <span class="ahp-tip-box" role="tooltip">Mức độ diệt trừ trung bình trên tất cả các loài sâu đang có trên ruộng (kéo về phía này nếu muốn dập sâu triệt để nhất).</span>
+                    </span>
+                    <output id="ahp-value-0">Ngang nhau</output>
+                    <span class="ahp-tip-wrap tip-right">
+                        <span>Chi phí</span>
+                        <button type="button" class="ahp-tip-btn" data-ahp-tip aria-label="Giải thích tiêu chí Chi phí">ⓘ</button>
+                        <span class="ahp-tip-box" role="tooltip">Tổng tiền chế phẩm và công phun trên 1 hecta (kéo về phía này nếu muốn tiết kiệm chi phí tối đa).</span>
+                    </span>
+                </div>
+                <input id="ahp-slider-0" class="mt-3 w-full accent-emerald-600" type="range" min="-8" max="8" step="1" value="0" aria-label="So sánh Hiệu quả và Chi phí">
+                <div class="mt-2 flex justify-between text-xs text-slate-400"><span>Hơi ưu tiên trái</span><span>Ngang nhau</span><span>Hơi ưu tiên phải</span></div>
+            </div>
+            <div id="ahp-pair-1" class="rounded-xl border border-slate-200 p-4 transition-colors">
+                <div class="flex items-center justify-between gap-3 text-sm font-semibold text-slate-700">
+                    <span class="ahp-tip-wrap tip-left">
+                        <span>Hiệu quả</span>
+                        <button type="button" class="ahp-tip-btn" data-ahp-tip aria-label="Giải thích tiêu chí Hiệu quả">ⓘ</button>
+                        <span class="ahp-tip-box" role="tooltip">Mức độ diệt trừ trung bình trên tất cả các loài sâu đang có trên ruộng (kéo về phía này nếu muốn dập sâu triệt để nhất).</span>
+                    </span>
+                    <output id="ahp-value-1">Ngang nhau</output>
+                    <span class="ahp-tip-wrap tip-right">
+                        <span>Thời gian</span>
+                        <button type="button" class="ahp-tip-btn" data-ahp-tip aria-label="Giải thích tiêu chí Thời gian">ⓘ</button>
+                        <span class="ahp-tip-box" role="tooltip">Tốc độ phát huy tác dụng nhanh hay chậm, đã tính cả ngày chờ cách ly nếu phun nối tiếp (kéo về phía này nếu cần dập dịch gấp).</span>
+                    </span>
+                </div>
+                <input id="ahp-slider-1" class="mt-3 w-full accent-emerald-600" type="range" min="-8" max="8" step="1" value="0" aria-label="So sánh Hiệu quả và Thời gian">
+                <div class="mt-2 flex justify-between text-xs text-slate-400"><span>Hơi ưu tiên trái</span><span>Ngang nhau</span><span>Hơi ưu tiên phải</span></div>
+            </div>
+            <div id="ahp-pair-2" class="rounded-xl border border-slate-200 p-4 transition-colors">
+                <div class="flex items-center justify-between gap-3 text-sm font-semibold text-slate-700">
+                    <span class="ahp-tip-wrap tip-left">
+                        <span>Hiệu quả</span>
+                        <button type="button" class="ahp-tip-btn" data-ahp-tip aria-label="Giải thích tiêu chí Hiệu quả">ⓘ</button>
+                        <span class="ahp-tip-box" role="tooltip">Mức độ diệt trừ trung bình trên tất cả các loài sâu đang có trên ruộng (kéo về phía này nếu muốn dập sâu triệt để nhất).</span>
+                    </span>
+                    <output id="ahp-value-2">Ngang nhau</output>
+                    <span class="ahp-tip-wrap tip-right">
+                        <span>An toàn</span>
+                        <button type="button" class="ahp-tip-btn" data-ahp-tip aria-label="Giải thích tiêu chí An toàn">ⓘ</button>
+                        <span class="ahp-tip-box" role="tooltip">Độ thân thiện với thiên địch, đất nước và người phun theo biện pháp nhạy cảm nhất trong gói (kéo về phía này nếu ưu tiên an toàn sinh thái tối đa).</span>
+                    </span>
+                </div>
+                <input id="ahp-slider-2" class="mt-3 w-full accent-emerald-600" type="range" min="-8" max="8" step="1" value="0" aria-label="So sánh Hiệu quả và An toàn">
+                <div class="mt-2 flex justify-between text-xs text-slate-400"><span>Hơi ưu tiên trái</span><span>Ngang nhau</span><span>Hơi ưu tiên phải</span></div>
+            </div>
+            <div id="ahp-pair-3" class="rounded-xl border border-slate-200 p-4 transition-colors">
+                <div class="flex items-center justify-between gap-3 text-sm font-semibold text-slate-700">
+                    <span class="ahp-tip-wrap tip-left">
+                        <span>Chi phí</span>
+                        <button type="button" class="ahp-tip-btn" data-ahp-tip aria-label="Giải thích tiêu chí Chi phí">ⓘ</button>
+                        <span class="ahp-tip-box" role="tooltip">Tổng tiền chế phẩm và công phun trên 1 hecta (kéo về phía này nếu muốn tiết kiệm chi phí tối đa).</span>
+                    </span>
+                    <output id="ahp-value-3">Ngang nhau</output>
+                    <span class="ahp-tip-wrap tip-right">
+                        <span>Thời gian</span>
+                        <button type="button" class="ahp-tip-btn" data-ahp-tip aria-label="Giải thích tiêu chí Thời gian">ⓘ</button>
+                        <span class="ahp-tip-box" role="tooltip">Tốc độ phát huy tác dụng nhanh hay chậm, đã tính cả ngày chờ cách ly nếu phun nối tiếp (kéo về phía này nếu cần dập dịch gấp).</span>
+                    </span>
+                </div>
+                <input id="ahp-slider-3" class="mt-3 w-full accent-emerald-600" type="range" min="-8" max="8" step="1" value="0" aria-label="So sánh Chi phí và Thời gian">
+                <div class="mt-2 flex justify-between text-xs text-slate-400"><span>Hơi ưu tiên trái</span><span>Ngang nhau</span><span>Hơi ưu tiên phải</span></div>
+            </div>
+            <div id="ahp-pair-4" class="rounded-xl border border-slate-200 p-4 transition-colors">
+                <div class="flex items-center justify-between gap-3 text-sm font-semibold text-slate-700">
+                    <span class="ahp-tip-wrap tip-left">
+                        <span>Chi phí</span>
+                        <button type="button" class="ahp-tip-btn" data-ahp-tip aria-label="Giải thích tiêu chí Chi phí">ⓘ</button>
+                        <span class="ahp-tip-box" role="tooltip">Tổng tiền chế phẩm và công phun trên 1 hecta (kéo về phía này nếu muốn tiết kiệm chi phí tối đa).</span>
+                    </span>
+                    <output id="ahp-value-4">Ngang nhau</output>
+                    <span class="ahp-tip-wrap tip-right">
+                        <span>An toàn</span>
+                        <button type="button" class="ahp-tip-btn" data-ahp-tip aria-label="Giải thích tiêu chí An toàn">ⓘ</button>
+                        <span class="ahp-tip-box" role="tooltip">Độ thân thiện với thiên địch, đất nước và người phun theo biện pháp nhạy cảm nhất trong gói (kéo về phía này nếu ưu tiên an toàn sinh thái tối đa).</span>
+                    </span>
+                </div>
+                <input id="ahp-slider-4" class="mt-3 w-full accent-emerald-600" type="range" min="-8" max="8" step="1" value="0" aria-label="So sánh Chi phí và An toàn">
+                <div class="mt-2 flex justify-between text-xs text-slate-400"><span>Hơi ưu tiên trái</span><span>Ngang nhau</span><span>Hơi ưu tiên phải</span></div>
+            </div>
+            <div id="ahp-pair-5" class="rounded-xl border border-slate-200 p-4 transition-colors">
+                <div class="flex items-center justify-between gap-3 text-sm font-semibold text-slate-700">
+                    <span class="ahp-tip-wrap tip-left">
+                        <span>Thời gian</span>
+                        <button type="button" class="ahp-tip-btn" data-ahp-tip aria-label="Giải thích tiêu chí Thời gian">ⓘ</button>
+                        <span class="ahp-tip-box" role="tooltip">Tốc độ phát huy tác dụng nhanh hay chậm, đã tính cả ngày chờ cách ly nếu phun nối tiếp (kéo về phía này nếu cần dập dịch gấp).</span>
+                    </span>
+                    <output id="ahp-value-5">Ngang nhau</output>
+                    <span class="ahp-tip-wrap tip-right">
+                        <span>An toàn</span>
+                        <button type="button" class="ahp-tip-btn" data-ahp-tip aria-label="Giải thích tiêu chí An toàn">ⓘ</button>
+                        <span class="ahp-tip-box" role="tooltip">Độ thân thiện với thiên địch, đất nước và người phun theo biện pháp nhạy cảm nhất trong gói (kéo về phía này nếu ưu tiên an toàn sinh thái tối đa).</span>
+                    </span>
+                </div>
+                <input id="ahp-slider-5" class="mt-3 w-full accent-emerald-600" type="range" min="-8" max="8" step="1" value="0" aria-label="So sánh Thời gian và An toàn">
+                <div class="mt-2 flex justify-between text-xs text-slate-400"><span>Hơi ưu tiên trái</span><span>Ngang nhau</span><span>Hơi ưu tiên phải</span></div>
+            </div>
+            <button id="pairwise-ahp-submit" type="submit" class="w-full rounded-xl bg-primary px-5 py-3.5 font-bold text-white transition hover:bg-primary-dark disabled:cursor-not-allowed disabled:opacity-50">Phân tích AHP</button>
+            <p id="pairwise-ahp-status" class="hidden text-center text-sm"></p>
+        </form>
+        <div id="pairwise-ahp-error" class="mt-4 hidden rounded-xl border border-red-300 bg-red-50 p-4 text-sm text-red-800" role="alert"></div>
+        <div id="pairwise-ahp-results" class="mt-5 hidden rounded-xl border border-emerald-200 bg-emerald-50/50 p-4"></div>
+        <div id="knn-results" class="mt-5 hidden rounded-xl border border-sky-200 bg-sky-50/50 p-4"></div>
     </section>
 </div>
 <div id="ahp-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4">
@@ -168,12 +303,13 @@
             <div class="mt-2 overflow-x-auto rounded-xl border border-slate-200">
                 <table id="ahp-matrix" class="min-w-full text-center text-sm">
                     <thead class="bg-slate-50 text-xs font-bold uppercase text-slate-500">
-                        <tr><th class="px-3 py-2 text-left">Tiêu chí</th><th class="px-3 py-2">Chi phí</th><th class="px-3 py-2">Thời gian</th><th class="px-3 py-2">An toàn sinh thái</th></tr>
+                        <tr><th class="px-3 py-2 text-left">Tiêu chí</th><th class="px-3 py-2">Hiệu quả</th><th class="px-3 py-2">Chi phí</th><th class="px-3 py-2">Thời gian</th><th class="px-3 py-2">An toàn</th></tr>
                     </thead>
                     <tbody class="divide-y divide-slate-200 text-slate-700">
-                        <tr><th class="px-3 py-2 text-left font-semibold">Chi phí</th><td class="px-3 py-2">1</td><td class="px-3 py-2">3</td><td class="px-3 py-2">1/2</td></tr>
-                        <tr><th class="px-3 py-2 text-left font-semibold">Thời gian</th><td class="px-3 py-2">1/3</td><td class="px-3 py-2">1</td><td class="px-3 py-2">1/5</td></tr>
-                        <tr><th class="px-3 py-2 text-left font-semibold">An toàn sinh thái</th><td class="px-3 py-2">2</td><td class="px-3 py-2">5</td><td class="px-3 py-2">1</td></tr>
+                        <tr><th class="px-3 py-2 text-left font-semibold">Hiệu quả</th><td class="px-3 py-2">1</td><td class="px-3 py-2">3</td><td class="px-3 py-2">2</td><td class="px-3 py-2">1</td></tr>
+                        <tr><th class="px-3 py-2 text-left font-semibold">Chi phí</th><td class="px-3 py-2">1/3</td><td class="px-3 py-2">1</td><td class="px-3 py-2">1/2</td><td class="px-3 py-2">1/3</td></tr>
+                        <tr><th class="px-3 py-2 text-left font-semibold">Thời gian</th><td class="px-3 py-2">1/2</td><td class="px-3 py-2">2</td><td class="px-3 py-2">1</td><td class="px-3 py-2">1/2</td></tr>
+                        <tr><th class="px-3 py-2 text-left font-semibold">An toàn</th><td class="px-3 py-2">1</td><td class="px-3 py-2">3</td><td class="px-3 py-2">2</td><td class="px-3 py-2">1</td></tr>
                     </tbody>
                 </table>
             </div>

@@ -1,4 +1,5 @@
-CREATE DATABASE IF NOT EXISTS `nhandien_sauhai_db`
+DROP DATABASE IF EXISTS `nhandien_sauhai_db`;
+CREATE DATABASE `nhandien_sauhai_db`
   CHARACTER SET utf8mb4
   COLLATE utf8mb4_unicode_ci;
 
@@ -10,6 +11,7 @@ DROP TABLE IF EXISTS `TinNhanChat`;
 DROP TABLE IF EXISTS `ahp_history`;
 DROP TABLE IF EXISTS `PhienPhanTich`;
 DROP TABLE IF EXISTS `LuongChat`;
+DROP TABLE IF EXISTS `XungDotGiaiPhap`;
 DROP TABLE IF EXISTS `SauHai_GiaiPhap`;
 DROP TABLE IF EXISTS `LichSuCanhTac`;
 DROP TABLE IF EXISTS `CauHinhDSS`;
@@ -37,15 +39,15 @@ CREATE TABLE `NguoiDung` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `ahp_history` (
-  `id` INT NOT NULL AUTO_INCREMENT,
-  `user_id` INT NOT NULL,
-  `result_matrix` JSON NOT NULL,
-  `cr_value` FLOAT NOT NULL,
-  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`),
-  KEY `idx_ahp_history_user_created` (`user_id`, `created_at`),
+  `Id` INT NOT NULL AUTO_INCREMENT,
+  `MaNguoiDung` INT NOT NULL,
+  `MaTranKetQua_JSON` JSON NOT NULL,
+  `GiaTriCR` FLOAT NOT NULL,
+  `NgayTao` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`Id`),
+  KEY `idx_ahp_history_user_created` (`MaNguoiDung`, `NgayTao`),
   CONSTRAINT `fk_ahp_history_user`
-    FOREIGN KEY (`user_id`) REFERENCES `NguoiDung` (`MaNguoiDung`)
+    FOREIGN KEY (`MaNguoiDung`) REFERENCES `NguoiDung` (`MaNguoiDung`)
     ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -69,19 +71,49 @@ CREATE TABLE `SauHai` (
 CREATE TABLE `GiaiPhapSinhHoc` (
   `MaGiaiPhap` INT NOT NULL AUTO_INCREMENT,
   `TenGiaiPhap` VARCHAR(255) NOT NULL,
-  `ChiPhiMoiHecta` DECIMAL(12,2) DEFAULT NULL,
-  `SoNgayHieuQua` INT DEFAULT NULL,
-  `DiemAnToanMoiTruong` DECIMAL(5,2) DEFAULT NULL,
+  `ChiPhiMoiHecta` DECIMAL(12,2) NOT NULL,
+  `SoNgayTacDung` INT NOT NULL,
+  `DiemAnToanMoiTruong` DECIMAL(5,2) NOT NULL,
   `PhuongPhapApDung` TEXT DEFAULT NULL,
-  `score_mat_do` FLOAT DEFAULT NULL,
-  `score_chi_phi` FLOAT DEFAULT NULL,
-  `score_thoi_gian` FLOAT DEFAULT NULL,
-  `score_an_toan` FLOAT DEFAULT NULL,
   `mo_ta` TEXT DEFAULT NULL,
   `cach_su_dung` TEXT DEFAULT NULL,
   `luu_y_khi_dung` TEXT DEFAULT NULL,
   `co_so_khoa_hoc` TEXT DEFAULT NULL,
-  PRIMARY KEY (`MaGiaiPhap`)
+  PRIMARY KEY (`MaGiaiPhap`),
+  CONSTRAINT `ck_giaiphap_minimum_cost`
+    CHECK (`ChiPhiMoiHecta` >= 150000),
+  CONSTRAINT `ck_giaiphap_positive_days`
+    CHECK (`SoNgayTacDung` > 0),
+  CONSTRAINT `ck_giaiphap_positive_safety`
+    CHECK (`DiemAnToanMoiTruong` > 0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE `XungDotGiaiPhap` (
+  `MaXungDot` INT NOT NULL AUTO_INCREMENT,
+  `MaGiaiPhap_1` INT NOT NULL,
+  `MaGiaiPhap_2` INT NOT NULL,
+  `LoaiXungDot` ENUM('CamDungChung', 'CanCachLy') NOT NULL,
+  `SoNgayCachLy` INT DEFAULT NULL,
+  `MaGiaiPhapLamTruoc` INT DEFAULT NULL,
+  `LyDoKhoaHoc` TEXT NOT NULL,
+  PRIMARY KEY (`MaXungDot`),
+  UNIQUE KEY `uq_xungdot_cap` (`MaGiaiPhap_1`, `MaGiaiPhap_2`),
+  CONSTRAINT `ck_xungdot_distinct_solutions`
+    CHECK (`MaGiaiPhap_1` <> `MaGiaiPhap_2`),
+  CONSTRAINT `ck_xungdot_isolation_days`
+    CHECK (
+      (`LoaiXungDot` = 'CamDungChung' AND `SoNgayCachLy` IS NULL)
+      OR (`LoaiXungDot` = 'CanCachLy' AND `SoNgayCachLy` > 0)
+    ),
+  CONSTRAINT `fk_xungdot_solution_1`
+    FOREIGN KEY (`MaGiaiPhap_1`) REFERENCES `GiaiPhapSinhHoc` (`MaGiaiPhap`)
+    ON DELETE CASCADE,
+  CONSTRAINT `fk_xungdot_solution_2`
+    FOREIGN KEY (`MaGiaiPhap_2`) REFERENCES `GiaiPhapSinhHoc` (`MaGiaiPhap`)
+    ON DELETE CASCADE,
+  CONSTRAINT `fk_xungdot_solution_before`
+    FOREIGN KEY (`MaGiaiPhapLamTruoc`) REFERENCES `GiaiPhapSinhHoc` (`MaGiaiPhap`)
+    ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `CauHinhDSS` (
@@ -97,9 +129,11 @@ CREATE TABLE `SauHai_GiaiPhap` (
   `MaLienKet` INT NOT NULL AUTO_INCREMENT,
   `MaSauHai` INT NOT NULL,
   `MaGiaiPhap` INT NOT NULL,
-  `DiemHieuQua` DECIMAL(5,2) DEFAULT NULL,
+  `DiemHieuQua` DECIMAL(5,2) NOT NULL,
   PRIMARY KEY (`MaLienKet`),
   UNIQUE KEY `uq_sauhai_giaiphap` (`MaSauHai`, `MaGiaiPhap`),
+  CONSTRAINT `ck_sauhai_giaiphap_effectiveness`
+    CHECK (`DiemHieuQua` > 0),
   CONSTRAINT `fk_shgp_sauhai`
     FOREIGN KEY (`MaSauHai`) REFERENCES `SauHai` (`MaSauHai`)
     ON DELETE CASCADE ON UPDATE CASCADE,

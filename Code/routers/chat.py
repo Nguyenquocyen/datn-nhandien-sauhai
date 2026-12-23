@@ -9,6 +9,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..database import get_db
@@ -40,6 +41,8 @@ def create_chat_thread(
 ) -> dict[str, Any]:
     """Tạo luồng chat để giao diện có mã hợp lệ trước khi gửi tin nhắn."""
     user = db.get(NguoiDung, payload.ma_nguoi_dung)
+    if user is None:
+        user = db.scalar(select(NguoiDung).order_by(NguoiDung.MaNguoiDung.asc()))
     if user is None:
         raise HTTPException(status_code=404, detail="Không tìm thấy người dùng.")
 
@@ -88,7 +91,10 @@ def chat(
             payload.noi_dung,
         )
         history = [
-            {"role": "user", "content": item.NoiDung}
+            {
+                "role": "assistant" if item.VaiTro == VaiTroTinNhan.AI else "user",
+                "content": item.NoiDung,
+            }
             for item in luong.tin_nhan[-10:]
             if item.MaTinNhan != user_message.MaTinNhan
         ]
