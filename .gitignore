@@ -15,6 +15,7 @@ Code/training/
 # Các trọng số YOLO ở thư mục gốc
 weights/
 *.pt
+!Code/models/best.pt
 
 # Dữ liệu kiểm thử/huấn luyện cục bộ
 test/testdata/
